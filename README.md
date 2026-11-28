@@ -6,7 +6,7 @@ A web editor for making **bonk.io skins**: place, colour and arrange bonk.io's 1
 - **Live:** <https://editor.bonkverse.io>
 - **Railway:** service `bv-skin-editor` in the Bonkverse project (<https://bv-skin-editor-production.up.railway.app/>)
 
-The editor is being rebuilt under **RFC-0005 (Skin editor revamp)**: a new interface on Bonkverse/ui on top of the engine in `src/bonk`, `src/render` and `src/canvas`. Phase 0 (this cleanup) comes first.
+The editor is being rebuilt under **RFC-0005 (Skin editor revamp)**: a new interface on Bonkverse/ui on top of the engine in `src/engine`. Phase 0 (this cleanup) comes first.
 
 Stack
 -----
@@ -24,14 +24,14 @@ Project structure
 skin-editor/
 ├── public/output_shapes/   # the 115 bonk.io shapes as SVG (1.svg … 115.svg)
 ├── src/
-│   ├── bonk/               # skin codes: decode, encode, import, bonk.io limits (validateForBonk)
-│   ├── render/             # skin → SVG / PNG
-│   ├── canvas/             # drawing and hit testing on the editor canvas
+│   ├── engine/             # skins, conversion, validation, rendering, shapes, canvas drawing,
+│   │                       # undo, overlay colours: no React (see src/engine/README.md)
+│   ├── canvas/EditorCanvas.jsx
 │   ├── hooks/              # editor state: shapes, camera, overlay, interaction
 │   ├── panels/, components/, modals/   # the current interface
 │   ├── api/, auth/         # calls to bonkverse.io
 │   ├── App.jsx, main.jsx, index.css
-├── tests/                  # node --test: decoding, import, shapes
+├── tests/                  # node --test: decoding, import, shapes, conversion, validation, undo, engine boundary
 ├── server.js               # static host + render API
 └── .github/workflows/ci.yml
 ```
