@@ -1,0 +1,509 @@
+/* The beta editor's layout on top of Bonkverse/ui (RFC-0005).
+   Colours, fonts, spacing and radii come only from var(--bv-…) tokens, so
+   all three themes and the seasons work; tests/beta.test.js checks that.
+   Classes start with be- (beta editor) to stay clear of bv- and the current
+   editor's own classes. */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body.bv-app {
+  overflow: hidden; /* the editor fills the window; panels scroll inside */
+}
+
+.be-app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.be-muted {
+  color: var(--bv-muted);
+  font-weight: 400;
+}
+
+.be-over {
+  color: var(--bv-danger);
+  font-weight: 600;
+}
+
+.be-meta {
+  margin: 0;
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+}
+
+.be-panel-title {
+  margin: 0;
+  color: var(--bv-heading);
+  font-size: var(--bv-text-md);
+  font-weight: 600;
+}
+
+.be-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bv-space-2);
+}
+
+.be-panel-note {
+  margin: 0;
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+}
+
+.be-section-label {
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Compact buttons: an editor needs denser controls than a page. */
+.bv-btn.be-btn--sm {
+  min-height: 36px;
+  padding: 0 var(--bv-space-3);
+}
+.be-toolbar .bv-btn--icon,
+.be-shelf .bv-btn--icon {
+  width: 36px;
+  min-height: 36px;
+}
+.be-toolbar .bv-btn {
+  min-height: 36px;
+}
+
+.be-link-btn {
+  padding: 0 var(--bv-space-2);
+  border: 0;
+  background: none;
+  color: var(--bv-link);
+  font: inherit;
+  font-size: var(--bv-text-sm);
+  cursor: pointer;
+}
+.be-link-btn:hover {
+  text-decoration: underline;
+}
+
+kbd {
+  color: var(--bv-text);
+  font-family: inherit;
+  font-weight: 600;
+}
+
+/* ── Toolbar ──────────────────────────────────────────────────────────── */
+
+.be-toolbar {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bv-space-2);
+  min-height: 56px;
+  padding: var(--bv-space-2) var(--bv-space-4);
+  border-bottom: 1px solid var(--bv-divider);
+  background: var(--bv-card);
+}
+
+.be-toolbar__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bv-space-2);
+  margin-left: auto;
+}
+
+.be-name__input {
+  width: 220px;
+  height: 36px;
+  padding: 0 var(--bv-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--bv-radius-sm);
+  background: transparent;
+  color: var(--bv-heading);
+  font: inherit;
+  font-size: var(--bv-text-lg);
+  font-weight: 600;
+}
+.be-name__input:hover {
+  border-color: var(--bv-control);
+}
+.be-name__input:focus {
+  border-color: var(--bv-link);
+  background: var(--bv-input);
+}
+
+.be-badge {
+  padding: 2px var(--bv-space-2);
+  border-radius: var(--bv-radius-pill);
+  background: var(--bv-selected);
+  color: var(--bv-text);
+  font-size: var(--bv-text-xs);
+  font-weight: 600;
+}
+
+.be-divider {
+  width: 1px;
+  height: 24px;
+  margin: 0 var(--bv-space-1);
+  background: var(--bv-divider);
+}
+
+.be-warn {
+  color: var(--bv-danger);
+  font-size: var(--bv-text-sm);
+}
+
+/* ── Work area: shelf | stage | side ──────────────────────────────────── */
+
+.be-work {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.be-shelf,
+.be-side {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--bv-space-3);
+  overflow-y: auto;
+  background: var(--bv-card);
+}
+
+.be-shelf {
+  width: 272px;
+  padding: var(--bv-space-3);
+  border-right: 1px solid var(--bv-divider);
+}
+
+.be-shelf--closed {
+  width: auto;
+  padding: var(--bv-space-2);
+}
+
+.be-search {
+  width: 100%;
+}
+
+.be-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--bv-space-1);
+}
+
+.be-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 58px;
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius-sm);
+  background: var(--bv-inset);
+  color: var(--bv-text);
+  font: inherit;
+  font-size: var(--bv-text-xs);
+  cursor: pointer;
+}
+.be-tile span {
+  color: var(--bv-muted);
+}
+.be-tile:hover {
+  border-color: var(--bv-text);
+  background: var(--bv-hover);
+}
+
+/* ── Stage (canvas) ───────────────────────────────────────────────────── */
+
+.be-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bv-inset);
+}
+
+.be-stage__canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.be-stage__tools,
+.be-count {
+  position: absolute;
+  top: var(--bv-space-3);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--bv-space-2);
+}
+
+.be-stage__tools {
+  left: var(--bv-space-3);
+}
+
+.be-chip-static {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--bv-space-3);
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius);
+  background: var(--bv-card);
+  font-size: var(--bv-text-sm);
+}
+
+.be-count {
+  right: var(--bv-space-3);
+  min-height: 32px;
+  padding: 0 var(--bv-space-3);
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius-pill);
+  background: var(--bv-card);
+  font-size: var(--bv-text-sm);
+}
+
+.be-count__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bv-link);
+}
+
+.be-count--over {
+  border-color: var(--bv-danger);
+}
+.be-count--over .be-count__dot {
+  background: var(--bv-danger);
+}
+
+.be-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--bv-muted);
+}
+
+.be-hints {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--bv-space-4);
+  min-height: 36px;
+  padding: 0 var(--bv-space-3);
+  border-top: 1px solid var(--bv-divider);
+  background: var(--bv-card);
+  color: var(--bv-muted);
+  font-size: var(--bv-text-sm);
+}
+.be-hints .be-link-btn {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.be-hints-show {
+  position: absolute;
+  right: var(--bv-space-3);
+  bottom: var(--bv-space-2);
+}
+
+/* ── Side: inspector over layers ──────────────────────────────────────── */
+
+.be-side {
+  width: 316px;
+  gap: 0;
+  border-left: 1px solid var(--bv-divider);
+}
+
+.be-inspector,
+.be-layers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bv-space-3);
+  padding: var(--bv-space-3);
+}
+
+.be-inspector {
+  border-bottom: 1px solid var(--bv-divider);
+}
+
+.be-inspector__head {
+  display: flex;
+  align-items: center;
+  gap: var(--bv-space-3);
+}
+
+.be-thumb {
+  display: grid;
+  overflow: hidden;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--bv-radius-sm);
+  background: var(--bv-inset);
+  color: var(--bv-text);
+}
+
+.be-thumb--sm {
+  width: 28px;
+  height: 28px;
+}
+
+.be-color {
+  display: flex;
+  align-items: center;
+  gap: var(--bv-space-2);
+}
+
+.be-color__swatch {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--bv-control);
+  border-radius: var(--bv-radius-sm);
+  cursor: pointer;
+}
+.be-color__swatch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.be-color__swatch:focus-within {
+  outline: 2px solid var(--bv-link);
+  outline-offset: 2px;
+}
+
+.be-hex {
+  width: 104px;
+  font-family: var(--bv-mono);
+}
+
+.be-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bv-space-2);
+}
+
+.be-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+}
+.be-field .bv-input {
+  width: 100%;
+  min-height: 36px;
+}
+
+.be-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bv-space-1);
+}
+
+.be-layers {
+  flex: 1;
+}
+
+.be-layer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.be-layer {
+  display: flex;
+  align-items: center;
+  gap: var(--bv-space-2);
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--bv-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--bv-radius-sm);
+  background: none;
+  color: var(--bv-text);
+  font: inherit;
+  font-size: var(--bv-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.be-layer:hover {
+  background: var(--bv-hover);
+}
+.be-layer[aria-pressed="true"] {
+  border-color: var(--bv-link);
+  background: var(--bv-selected);
+}
+
+.be-layer--base {
+  cursor: default;
+}
+.be-layer--base:hover {
+  background: none;
+}
+
+.be-layer__name {
+  flex: 1;
+}
+
+.be-layer__issue {
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+}
+.be-layer__issue--error {
+  color: var(--bv-danger);
+  font-weight: 600;
+}
+
+/* ── Header avatar (as on the replay site) ────────────────────────────── */
+
+.be-avatar {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+}
+.be-avatar svg {
+  width: 100%;
+  height: 100%;
+}
+/* The picture covers the icon; one that can't load draws nothing. */
+.be-avatar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--skin, none) center / cover no-repeat;
+}
+
+/* Narrow windows: the shelf folds away first. Phones get their own layout
+   in phase 4. */
+@media (max-width: 960px) {
+  .be-shelf:not(.be-shelf--closed) {
+    width: 208px;
+  }
+  .be-side {
+    width: 260px;
+  }
+}
