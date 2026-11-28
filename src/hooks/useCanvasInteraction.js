@@ -222,7 +222,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       // Overlay mode
       if (overlayModeRef.current) {
         const ovHit = getOverlayHit(world.x, world.y);
-        if (ovHit === "handle") { startOverlayHandleDrag(world); return; }
+        if (ovHit === "handle") { startOverlayHandleDrag(); return; }
         if (ovHit === "body")   { startOverlayBodyDrag(world); return; }
         toggleOverlayModeRef.current(); return;
       }
@@ -257,7 +257,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
         const selShape = allShapes[selected[0]];
         if (selShape && !selShape.locked) {
           if (isOnHandle(world.x, world.y, selShape, svgCache, cam.zoom)) {
-            startHandleDrag(e, selected[0], selShape, world); return;
+            startHandleDrag(e, selected[0], selShape); return;
           }
           if (isOnBox(world.x, world.y, selShape, svgCache)) {
             startShapeDrag(selected[0], selShape, world); return;
@@ -287,7 +287,9 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
     // On every mousemove, also computes which shapes are currently
     // inside the rect and stores them in canvas._rubberBandHits (a Set).
     // The renderer reads this to draw live teal highlights over those shapes.
-    function startRubberBand(worldStart, additive) {
+    // _additive: Shift+drag is meant to add to the selection, but boxSelect
+    // still replaces it (known gap; the RFC-0005 rebuild handles it).
+    function startRubberBand(worldStart, _additive) {
       canvas._rubberBand = { x1: worldStart.x, y1: worldStart.y, x2: worldStart.x, y2: worldStart.y };
       canvas._rubberBandHits = new Set();
 
@@ -431,7 +433,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
     }
 
     // ── Single handle drag ─────────────────────────────────────
-    function startHandleDrag(e, index, shape, worldStart) {
+    function startHandleDrag(e, index, shape) {
       e.stopPropagation();
       const center = { x: shape.x, y: shape.y };
       const meta = svgCache.get(shape.id);
@@ -475,7 +477,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       window.addEventListener("mousemove", onMove); window.addEventListener("mouseup", onUp);
     }
 
-    function startOverlayHandleDrag(worldStart) {
+    function startOverlayHandleDrag() {
       const ov = overlayRef.current;
       const imgW = ov._img.naturalWidth || ov._img.width || 512;
       const imgH = ov._img.naturalHeight || ov._img.height || 512;

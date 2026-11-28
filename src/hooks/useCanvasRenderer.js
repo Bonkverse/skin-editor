@@ -97,7 +97,6 @@ export function useCanvasRenderer(canvasRef, shapes, camera, baseColor, overlay)
           const { w, h } = meta;
           const hw = (w / 2) * s.scale;
           const hh = (h / 2) * s.scale;
-          const cos = Math.cos(s.angle), sin = Math.sin(s.angle);
 
           // Draw highlight as a rotated rect matching the shape's bounding box
           ctx.save();
