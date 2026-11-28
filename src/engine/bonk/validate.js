@@ -1,0 +1,79 @@
+// "Will this survive bonk.io?" checks: the single source of truth.
+// Scale/position checks convert to bonk units; off-canvas is real OBB↔circle
+// geometry in editor pixels (needs each shape's svgCache meta).
+// Pure: the messages people see are in src/validationToasts.js.
+import { BALL_RADIUS_PX } from "./constants.js";
+import { toBonkUnits } from "./convert.js";
+
+const BONK_UNIT = 245 / 36;                     // bonk internal px per unit (≈6.80556)
+
+export const BONK_SCALE_MAX  = 10;              // makeSafe: |scale|>10 → 0.25 (DESTRUCTIVE on load)
+export const BONK_SCALE_MIN  = 0.08 / BONK_UNIT; // ≈0.011755: renderer skips below this (soft)
+export const BONK_POS_HARD   = 99999;           // makeSafe: |x|,|y|>99999 → 0 (DESTRUCTIVE on load)
+export const BONK_MAX_LAYERS = 16;              // fromObject: >16 → ENTIRE skin discarded (DESTRUCTIVE)
+
+// ── Off-canvas: oriented bounding box (rotated, scaled) vs ball circle ───────
+// All in editor pixels — shape center (s.x,s.y), half-extents from svgCache,
+// and BALL_RADIUS_PX share one coordinate space. Returns true only when the
+// whole box is clear of the ball (closest point on box to ball center > radius).
+export function isShapeOffCanvas(s, meta) {
+  if (!meta) return false;                      // size unknown yet → don't warn
+  const scale = Math.abs(s.scale);
+  const hw = (meta.w / 2) * scale;
+  const hh = (meta.h / 2) * scale;
+  const ang = s.angle || 0;                     // editor angle is radians
+  const cos = Math.cos(ang), sin = Math.sin(ang);
+
+  // Ball center (0,0) expressed in the shape's local frame: R(-θ)·(−center)
+  const dx = -s.x, dy = -s.y;
+  const localX =  dx * cos + dy * sin;
+  const localY = -dx * sin + dy * cos;
+
+  // Closest point on the axis-aligned box (in local frame) to the ball center
+  const cx = Math.max(-hw, Math.min(hw, localX));
+  const cy = Math.max(-hh, Math.min(hh, localY));
+  const ex = localX - cx, ey = localY - cy;
+
+  return ex * ex + ey * ey > BALL_RADIUS_PX * BALL_RADIUS_PX;
+}
+
+// ── Per-shape issues (editor-space shape + its svgCache meta) ────────────────
+export function editorShapeIssues(s, meta) {
+  const out = [];
+  const units = toBonkUnits(s);
+  const bonkScale = Math.abs(units.scale);
+  const bonkX = units.x;
+  const bonkY = units.y;
+
+  if (bonkScale > BONK_SCALE_MAX) {
+    out.push({ level: "error", code: "large", msg: `scale ${bonkScale.toFixed(2)} > 10 — bonk resets it to 0.25` });
+  } else if (bonkScale > 0 && bonkScale < BONK_SCALE_MIN) {
+    out.push({ level: "warn", code: "small", msg: `scale ${bonkScale.toFixed(4)} too small — bonk won't draw it` });
+  }
+
+  if (Math.abs(bonkX) > BONK_POS_HARD || Math.abs(bonkY) > BONK_POS_HARD) {
+    out.push({ level: "error", code: "pos", msg: `position out of range — bonk resets it to (0,0)` });
+  }
+
+  if (isShapeOffCanvas(s, meta)) {
+    out.push({ level: "warn", code: "offcanvas", msg: `entirely off the ball — won't show until part of it overlaps` });
+  }
+
+  return out;
+}
+
+// ── Whole-skin validation (editor shapes + svgCache) ────────────────────────
+export function validateSkin(shapeList, svgCache) {
+  const perShape = shapeList.map((s, i) => ({
+    index: i,
+    issues: editorShapeIssues(s, svgCache?.get(s.id)),
+  }));
+  const errors   = perShape.filter((p) => p.issues.some((x) => x.level === "error"));
+  const warnings = perShape.filter((p) => p.issues.some((x) => x.level === "warn"));
+  const tooMany  = shapeList.length > BONK_MAX_LAYERS;
+
+  const count = (code) => perShape.filter((p) => p.issues.some((x) => x.code === code)).length;
+  const counts = { tooMany, large: count("large"), off: count("offcanvas"), small: count("small") };
+
+  return { perShape, errors, warnings, tooMany, counts, ok: errors.length === 0 && !tooMany };
+}

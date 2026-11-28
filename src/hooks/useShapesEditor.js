@@ -1,6 +1,7 @@
 // src/hooks/useShapesEditor.js
 import { useState, useRef } from "react";
-import { svgCache } from "../utils/svgCache.js";
+import { svgCache } from "../engine/shapes/svgCache.js";
+import { record, undo as undoStep, redo as redoStep } from "../engine/history.js";
 
 export function useShapesEditor() {
   const [shapes, setShapes] = useState([]);
@@ -35,7 +36,7 @@ export function useShapesEditor() {
     }
     const base = previewBaseRef.current ?? prev;
     previewBaseRef.current = null;
-    setHistory((h) => [...h.slice(-50), base]);
+    setHistory((h) => record(h, base));
     setFuture([]);
   }
 
@@ -186,23 +187,23 @@ export function useShapesEditor() {
   }
 
   function undo() {
-    if (history.length === 0) return;
-    const prev = history[history.length - 1];
-    setHistory((h) => h.slice(0, -1));
-    setFuture((f) => [shapes, ...f]);
+    const step = undoStep({ history, future, present: shapes });
+    if (!step) return;
+    setHistory(step.history);
+    setFuture(step.future);
     previewBaseRef.current = null;
-    setShapes(prev);
-    _setSelected((sel) => sel.filter((i) => i < prev.length));
+    setShapes(step.present);
+    _setSelected((sel) => sel.filter((i) => i < step.present.length));
   }
 
   function redo() {
-    if (future.length === 0) return;
-    const next = future[0];
-    setFuture((f) => f.slice(1));
-    setHistory((h) => [...h, shapes]);
+    const step = redoStep({ history, future, present: shapes });
+    if (!step) return;
+    setHistory(step.history);
+    setFuture(step.future);
     previewBaseRef.current = null;
-    setShapes(next);
-    _setSelected((sel) => sel.filter((i) => i < next.length));
+    setShapes(step.present);
+    _setSelected((sel) => sel.filter((i) => i < step.present.length));
   }
 
   function moveShapeUp(index) {

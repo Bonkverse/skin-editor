@@ -10,11 +10,11 @@ import process from "process";
 
 import { Buffer } from "buffer";
 import sharp from "sharp";
-import { decodeSkinCode } from "./src/bonk/decode/decodeSkinNode.js"; // handles single + double-encoded codes
-import { renderSkinToSVGFromBonk } from "./src/render/renderSkinToSVGFromBonk.js";
-import { loadAndNormalizeSvgNode } from "./src/utils/loadSvgNode.js";
-import { TOTAL_BONK_SHAPES } from "./src/bonk/constants.js";
-import { renderSize, withinLayerLimit } from "./src/render/limits.js";
+import { decodeSkinCode } from "./src/engine/bonk/decode/decodeSkinNode.js"; // handles single + double-encoded codes
+import { renderSkinToSVGFromBonk } from "./src/engine/render/renderSkinToSVGFromBonk.js";
+import { loadAndNormalizeSvgNode } from "./src/engine/shapes/loadSvgNode.js";
+import { TOTAL_BONK_SHAPES } from "./src/engine/bonk/constants.js";
+import { renderSize, withinLayerLimit } from "./src/engine/render/limits.js";
 
 for (let i = 1; i <= TOTAL_BONK_SHAPES; i++) {
   loadAndNormalizeSvgNode(i);

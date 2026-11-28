@@ -3,7 +3,7 @@
 // Searchable by shape number. Click to add to canvas, Escape to close.
 
 import { useState, useEffect, useRef } from "react";
-import { TOTAL_BONK_SHAPES } from "../bonk/constants";
+import { TOTAL_BONK_SHAPES } from "../engine/bonk/constants";
 import ShapeThumbnail from "../components/ShapeThumbnail";
 
 export default function ShapePickerModal({ open, onClose, onAddShape }) {

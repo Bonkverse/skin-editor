@@ -6,14 +6,14 @@
 // detect empty-canvas clicks at all — it only handles middle mouse and Space+left.
 
 import { useEffect, useRef } from "react";
-import { screenToWorld } from "../utils/screenToWorld";
-import { hitTestShapes } from "../canvas/hitTest";
+import { screenToWorld } from "../engine/canvas/screenToWorld";
+import { hitTestShapes } from "../engine/canvas/hitTest";
 import {
   isOnHandle, isOnBox,
   getMultiSelectBounds, isOnMultiHandle, isInMultiBox,
-} from "../canvas/drawSelectionOverlay";
-import { svgCache } from "../utils/svgCache";
-import { BALL_RADIUS_PX } from "../bonk/constants";
+} from "../engine/canvas/drawSelectionOverlay";
+import { svgCache } from "../engine/shapes/svgCache";
+import { BALL_RADIUS_PX } from "../engine/bonk/constants";
 import { toast } from "../utils/toast";
 
 export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {

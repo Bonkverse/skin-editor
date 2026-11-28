@@ -4,8 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { parseSkinJSON, MAX_IMPORT_LAYERS } from "../src/bonk/importSkin.js";
-import { renderSize, withinLayerLimit, MAX_RENDER_LAYERS } from "../src/render/limits.js";
+import { parseSkinJSON, MAX_IMPORT_LAYERS } from "../src/engine/bonk/importSkin.js";
+import { renderSize, withinLayerLimit, MAX_RENDER_LAYERS } from "../src/engine/render/limits.js";
 
 // What Export JSON writes (useBonkSerializer.buildBonkLayers): bottom→top.
 const exported = {

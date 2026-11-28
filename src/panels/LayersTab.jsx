@@ -8,8 +8,8 @@
 //   - Per-row bonk-compatibility badge (⛔ destructive / ⚠ soft), live
 
 import { useState } from "react";
-import { svgCache } from "../utils/svgCache";
-import { editorShapeIssues } from "../bonk/validateForBonk";
+import { svgCache } from "../engine/shapes/svgCache";
+import { editorShapeIssues } from "../engine/bonk/validate";
 
 export default function LayersTab({ shapes }) {
   const [dragIndex, setDragIndex] = useState(null);

@@ -1,9 +1,9 @@
 // src/hooks/useCanvasRenderer.js
 import { useEffect, useRef } from "react";
-import { drawShape } from "../canvas/drawShape";
-import { drawSelectionOverlay, drawMultiSelectionOverlay, drawRubberBand } from "../canvas/drawSelectionOverlay";
-import { svgCache } from "../utils/svgCache";
-import { BALL_RADIUS_PX } from "../bonk/constants";
+import { drawShape } from "../engine/canvas/drawShape";
+import { drawSelectionOverlay, drawMultiSelectionOverlay, drawRubberBand } from "../engine/canvas/drawSelectionOverlay";
+import { svgCache } from "../engine/shapes/svgCache";
+import { BALL_RADIUS_PX } from "../engine/bonk/constants";
 
 const OV_HANDLE_RADIUS = 7;
 const OV_BOX_COLOR = "rgba(255,255,255,0.6)";

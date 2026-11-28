@@ -28,7 +28,7 @@ export default defineConfig([
   },
   {
     // Code that runs in Node: the server, its render helpers and the tests.
-    files: ['server.js', 'tests/**/*.js', 'src/bonk/decode/decodeSkinNode.js', 'src/utils/loadSvgNode.js', '*.config.js'],
+    files: ['server.js', 'tests/**/*.js', 'src/engine/bonk/decode/decodeSkinNode.js', 'src/engine/shapes/loadSvgNode.js', '*.config.js'],
     languageOptions: { globals: globals.node },
   },
 ])

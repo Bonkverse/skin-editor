@@ -1,40 +1,21 @@
 // src/hooks/useBonkSerializer.js
-import {
-  BONK_SCALE_FACTOR,
-  BONK_X_POS_FACTOR,
-  BONK_Y_POS_FACTOR,
-} from "../bonk/constants";
-import { svgCache } from "../utils/svgCache";
-import { validateSkin, warnBeforeBonk } from "../bonk/validateForBonk";
-import { encodeSkin } from "../utils/encodeSkin";
+import { svgCache } from "../engine/shapes/svgCache";
+import { validateSkin } from "../engine/bonk/validate";
+import { warnBeforeBonk } from "../validationToasts";
+import { editorToSkin } from "../engine/bonk/convert";
+import { encodeSkin } from "../engine/bonk/encodeSkin";
 import { toast } from "../utils/toast";
-import { parseSkinJSON } from "../bonk/importSkin";
+import { parseSkinJSON } from "../engine/bonk/importSkin";
 
 /**
  * Bonk skin import / export system
  * Depends on: shapes system, baseColor state
  */
 export function useBonkSerializer(shapes, baseColor, setBaseColor) {
-  // Editor shapes (top→bottom) → bonk layers (bottom→top).
-  // Single source of truth so export / JSON / validation never diverge.
-  function buildBonkLayers() {
-    return [...shapes.shapes].reverse().map((s) => ({
-      id: s.id,
-      scale: +(s.scale / BONK_SCALE_FACTOR).toFixed(6),
-      angle: +((s.angle * 180) / Math.PI).toFixed(6), // radians → degrees
-      x: +(s.x / BONK_X_POS_FACTOR).toFixed(6),
-      y: +(s.y / BONK_Y_POS_FACTOR).toFixed(6),
-      flipX: !!s.flipX,
-      flipY: !!s.flipY,
-      color: parseInt(s.color.replace("#", ""), 16),
-    }));
-  }
-
+  // Editor shapes → bonk.io skin. Single source of truth (engine/bonk/convert)
+  // so export, JSON and validation never diverge.
   function buildSkinObject() {
-    return {
-      bc: parseInt(baseColor.replace("#", ""), 16),
-      layers: buildBonkLayers(),
-    };
+    return editorToSkin(shapes.shapes, baseColor);
   }
 
   /** Pure — safe to call anywhere, no side effects. */
