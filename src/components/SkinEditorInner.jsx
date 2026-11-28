@@ -1,11 +1,12 @@
 // src/components/SkinEditorInner.jsx
 import { useState, useEffect, useRef } from "react";
 import { loadAllSvgs } from "../engine/shapes/loadAllSvgs.js";
-import { BONK_SCALE_FACTOR, BONK_X_POS_FACTOR, BONK_Y_POS_FACTOR } from "../engine/bonk/constants.js";
 import { decodeSkinCode } from "../engine/bonk/decode/decodeSkinBrowser";
 import { svgCache } from "../engine/shapes/svgCache.js";
 import { warmRasterCache, getRasterized, clearRasterCache } from "../engine/canvas/rasterCache.js";
-import { validateSkin, emitLiveToasts } from "../engine/bonk/validate.js";
+import { validateSkin } from "../engine/bonk/validate.js";
+import { emitLiveToasts } from "../validationToasts.js";
+import { skinToEditor } from "../engine/bonk/convert.js";
 import { renderSkinToSVG } from "../engine/render/renderSkinToSVG.js";
 import { apiPost } from "../api/bonkverse";
 
@@ -59,14 +60,8 @@ export default function SkinEditorInner() {
     if (!skinCode) return;
     try {
       const decoded = decodeSkinCode(skinCode);
-      setBaseColor(`#${decoded.bc.toString(16).padStart(6, "0")}`);
-      const newShapes = decoded.layers.slice().reverse().map((l) => ({
-        id: l.id, scale: l.scale * BONK_SCALE_FACTOR,
-        angle: (l.angle * Math.PI) / 180,
-        x: l.x * BONK_X_POS_FACTOR, y: l.y * BONK_Y_POS_FACTOR,
-        flipX: !!l.flipX, flipY: !!l.flipY,
-        color: `#${l.color.toString(16).padStart(6, "0")}`,
-      }));
+      const { baseColor: decodedBase, shapes: newShapes } = skinToEditor(decoded);
+      setBaseColor(decodedBase);
       const { counts } = validateSkin(newShapes, svgCache);
       Object.assign(prevValidation.current, counts, {
         atLimit: newShapes.length === 16, overLimit: newShapes.length > 16,
