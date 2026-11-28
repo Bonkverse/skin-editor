@@ -1,14 +1,16 @@
 // The shape shelf: every bonk.io shape, always in view. Click adds one in the
 // middle of the ball. Names, categories, Recent and quick add (Q) come in
 // phase 1 (RFC-0005); for now shapes are found by number.
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { TOTAL_BONK_SHAPES } from "../engine/bonk/constants.js";
 import ShapeThumbnail from "../components/ShapeThumbnail";
 import Icon from "./Icon.jsx";
 
 const ALL = Array.from({ length: TOTAL_BONK_SHAPES }, (_, i) => i + 1);
 
-export default function Shelf({ open, setOpen, ready, onAdd }) {
+// memo: the shelf draws 115 SVGs; without it every frame of a drag on the
+// canvas redraws them all.
+export default memo(function Shelf({ open, setOpen, ready, onAdd }) {
   const [query, setQuery] = useState("");
   const found = useMemo(() => {
     const q = query.trim();
@@ -59,4 +61,4 @@ export default function Shelf({ open, setOpen, ready, onAdd }) {
       <p className="be-panel-note">Click a shape to add it in the middle of the ball.</p>
     </aside>
   );
-}
+});

@@ -1,44 +1,16 @@
 // The inspector: the selected shape's colour, position, size and angle in
 // bonk.io units, flips and order. With nothing selected, the ball's base
-// colour. Eyedropper, palette and layer labels come in phase 3 (RFC-0005).
-import { useState } from "react";
+// colour. The colour picker is the current editor's (React Aria), restyled
+// in beta.css. Eyedropper, palette and layer labels come in phase 3.
+import { memo, useCallback, useRef, useState } from "react";
 import ShapeThumbnail from "../components/ShapeThumbnail";
+import ColorPicker from "../components/ColorPicker";
+
+// Redraws only when its colour or handlers change, not on every frame of a
+// drag on the canvas (React Aria's picker is the costliest part of the side).
+const Picker = memo(ColorPicker);
 import { shapeFields, fieldPatch } from "./units.js";
 import Icon from "./Icon.jsx";
-
-const HEX = /^#[0-9a-f]{6}$/i;
-
-/** Colour: a swatch that opens the system picker, and the hex to type. */
-function ColorField({ label, value, onChange }) {
-  const [draft, setDraft] = useState(null);
-  const shown = draft ?? value.toUpperCase();
-  function commit() {
-    if (draft === null) return;
-    const v = draft.startsWith("#") ? draft : `#${draft}`;
-    if (HEX.test(v)) onChange(v.toLowerCase());
-    setDraft(null);
-  }
-  return (
-    <div className="be-color">
-      <label className="be-color__swatch" style={{ background: value }}>
-        <span className="bv-visually-hidden">{label}</span>
-        <input type="color" value={value} onChange={(e) => onChange(e.target.value)} />
-      </label>
-      <label>
-        <span className="bv-visually-hidden">{label}, hex</span>
-        <input
-          className="bv-input be-hex"
-          value={shown}
-          maxLength={7}
-          spellCheck={false}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => e.key === "Enter" && commit()}
-        />
-      </label>
-    </div>
-  );
-}
 
 /** A number typed in bonk units; applied on Enter or when focus leaves. */
 function NumberField({ label, value, onCommit }) {
@@ -70,11 +42,35 @@ function NumberField({ label, value, onCommit }) {
 export default function Inspector({ shapes, baseColor, setBaseColor }) {
   const sel = shapes.selectedIndices;
 
+  // Stable colour handlers (the shapes API object is new every render).
+  const api = useRef(shapes);
+  api.current = shapes;
+  const selKey = sel.join("-");
+  const previewColor = useCallback(
+    (color) => {
+      const s = api.current;
+      if (s.selectedIndices.length === 1) s.updateShape(s.selectedIndices[0], { color }, { commit: false });
+      else s.updateSelectedShapes({ color }, { commit: false });
+    },
+    // A new selection gets new handlers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selKey]
+  );
+  const commitColor = useCallback(
+    (color) => {
+      const s = api.current;
+      if (s.selectedIndices.length === 1) s.updateShape(s.selectedIndices[0], { color }, { commit: true });
+      else s.updateSelectedShapes({ color }, { commit: true });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selKey]
+  );
+
   if (sel.length === 0) {
     return (
       <section className="be-inspector" aria-label="Ball">
         <h2 className="be-panel-title">Ball</h2>
-        <ColorField label="Base colour" value={baseColor} onChange={setBaseColor} />
+        <Picker key="base" color={baseColor} onPreview={setBaseColor} onCommit={setBaseColor} />
         <p className="be-panel-note">Select a shape on the ball or in Layers to edit it.</p>
       </section>
     );
@@ -85,7 +81,7 @@ export default function Inspector({ shapes, baseColor, setBaseColor }) {
     return (
       <section className="be-inspector" aria-label="Selected shapes">
         <h2 className="be-panel-title">{sel.length} shapes selected</h2>
-        <ColorField label="Colour" value={first.color} onChange={(color) => shapes.updateSelectedShapes({ color })} />
+        <Picker key={`sel-${selKey}`} color={first.color} onPreview={previewColor} onCommit={commitColor} />
         <div className="be-row">
           <button className="bv-btn be-btn--sm" type="button" onClick={() => shapes.updateSelectedShapes({ flipX: !first.flipX })}>
             Flip H
@@ -121,7 +117,7 @@ export default function Inspector({ shapes, baseColor, setBaseColor }) {
           <div className="be-meta">Layer {shapes.shapes.length - index} from the top</div>
         </div>
       </div>
-      <ColorField label="Colour" value={s.color} onChange={(color) => shapes.updateShape(index, { color })} />
+      <Picker color={s.color} onPreview={previewColor} onCommit={commitColor} />
       <div className="be-fields">
         <NumberField label="X" value={f.x} onCommit={set("x")} />
         <NumberField label="Y" value={f.y} onCommit={set("y")} />

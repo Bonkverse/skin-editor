@@ -7,7 +7,7 @@
 // (phase 1), separate scale/rotate handles (phase 1), Wear/Publish in the
 // beta itself (phase 2; for now they hand the skin to the current editor),
 // drafts (0.4 browser autosave, then phase 2).
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { loadAllSvgs } from "../engine/shapes/loadAllSvgs.js";
 import { svgCache } from "../engine/shapes/svgCache.js";
 import { decodeSkinCode } from "../engine/bonk/decode/decodeSkinBrowser";
@@ -112,13 +112,25 @@ export default function BetaEditor() {
     }
   }
 
-  function addShape(id) {
+  // Stable, so the memoised shelf doesn't redraw while shapes change.
+  // addShape is read through a ref because useShapesEditor makes a new one
+  // each render.
+  const addShapeRef = useRef(shapes.addShape);
+  addShapeRef.current = shapes.addShape;
+  const addShape = useCallback((id) => {
     // In the middle, black, at the shape's own size, as the current editor.
-    shapes.addShape(id);
-  }
+    addShapeRef.current(id);
+  }, []);
 
   const count = shapes.shapes.length;
-  const report = svgsReady ? validateSkin(shapes.shapes, svgCache) : null;
+  // bonk.io checks run shortly after the shapes stop changing, not on every
+  // frame of a drag (as the current editor does).
+  const [report, setReport] = useState(null);
+  useEffect(() => {
+    if (!svgsReady) return;
+    const t = setTimeout(() => setReport(validateSkin(shapes.shapes, svgCache)), 150);
+    return () => clearTimeout(t);
+  }, [shapes.shapes, svgsReady]);
   const overLimit = count > BONK_MAX_LAYERS;
 
   return (

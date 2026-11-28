@@ -362,38 +362,6 @@ kbd {
   height: 28px;
 }
 
-.be-color {
-  display: flex;
-  align-items: center;
-  gap: var(--bv-space-2);
-}
-
-.be-color__swatch {
-  position: relative;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--bv-control);
-  border-radius: var(--bv-radius-sm);
-  cursor: pointer;
-}
-.be-color__swatch input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.be-color__swatch:focus-within {
-  outline: 2px solid var(--bv-link);
-  outline-offset: 2px;
-}
-
-.be-hex {
-  width: 104px;
-  font-family: var(--bv-mono);
-}
-
 .be-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -473,6 +441,230 @@ kbd {
 .be-layer__issue--error {
   color: var(--bv-danger);
   font-weight: 600;
+}
+
+/* ── Colour picker (src/components/ColorPicker.jsx, React Aria) ──────────
+   The current editor's picker, restyled with tokens. The thumb ring stays
+   white with a dark edge on purpose: it has to show on every colour, not
+   follow the theme, so it uses the always-light/always-dark header tokens. */
+
+.cpx {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bv-space-2);
+}
+.cpx.is-disabled {
+  opacity: 0.5;
+}
+.cpx-area {
+  flex-shrink: 0;
+  width: 100%;
+  height: 160px;
+  border-radius: var(--bv-radius-sm);
+}
+.cpx-area[data-disabled] {
+  cursor: not-allowed;
+}
+.cpx-thumb {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--bv-header-title);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--bv-header), var(--bv-shadow);
+}
+.cpx-thumb[data-focus-visible],
+.cpx-thumb[data-dragging] {
+  width: 22px;
+  height: 22px;
+}
+.cpx-thumb[data-focus-visible] {
+  box-shadow: 0 0 0 2px var(--bv-link);
+}
+.cpx-hue {
+  width: 100%;
+}
+.cpx-hue-track {
+  height: 12px;
+  border-radius: var(--bv-radius-pill);
+}
+.cpx-thumb-hue {
+  top: 50%;
+}
+.cpx-row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--bv-space-1);
+}
+.cpx-format {
+  flex-shrink: 0;
+}
+.cpx-format-btn,
+.cpx-values {
+  height: 36px;
+  border: 1px solid var(--bv-control);
+  border-radius: var(--bv-radius-sm);
+  background: var(--bv-input);
+}
+.cpx-format-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bv-space-1);
+  min-width: 64px;
+  padding: 0 var(--bv-space-2);
+  color: var(--bv-text);
+  font: inherit;
+  font-size: var(--bv-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.cpx-format-btn[data-hovered] {
+  border-color: var(--bv-text);
+}
+.cpx-format-btn[data-focus-visible],
+.cpx-format-btn[data-pressed] {
+  border-color: var(--bv-link);
+  outline: none;
+}
+.cpx-format-btn svg {
+  color: var(--bv-muted);
+}
+.cpx-popover {
+  z-index: 300;
+  min-width: var(--trigger-width);
+  padding: var(--bv-space-1);
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius-sm);
+  background: var(--bv-card);
+  box-shadow: var(--bv-shadow);
+}
+.cpx-format-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  outline: none;
+}
+.cpx-format-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bv-space-2);
+  padding: var(--bv-space-1) var(--bv-space-2);
+  border-radius: var(--bv-radius-sm);
+  outline: none;
+  color: var(--bv-text);
+  font-size: var(--bv-text-sm);
+  cursor: pointer;
+}
+.cpx-format-item[data-focused] {
+  background: var(--bv-hover);
+}
+.cpx-format-item[data-selected] {
+  color: var(--bv-link);
+  font-weight: 600;
+}
+.cpx-values {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.cpx-values:focus-within {
+  border-color: var(--bv-link);
+}
+.cpx-cell {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  border-right: 1px solid var(--bv-divider);
+}
+.cpx-cell-text {
+  gap: var(--bv-space-1);
+  padding-left: var(--bv-space-2);
+}
+.cpx-dot {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--bv-control);
+  border-radius: 50%;
+}
+.cpx-input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--bv-space-1);
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--bv-text);
+  font-family: var(--bv-mono);
+  font-size: var(--bv-text-sm);
+}
+.cpx-input-num {
+  padding: 0 2px;
+  text-align: center;
+}
+.cpx-copy {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  border: none;
+  background: transparent;
+  color: var(--bv-muted);
+  cursor: pointer;
+}
+.cpx-copy[data-hovered] {
+  background: var(--bv-hover);
+  color: var(--bv-text);
+}
+.cpx-copy[data-focus-visible],
+.cpx-copy.is-copied {
+  outline: none;
+  color: var(--bv-link);
+}
+.cpx-saved {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bv-space-1);
+  padding-top: var(--bv-space-2);
+  border-top: 1px solid var(--bv-divider);
+}
+.cpx-label {
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cpx-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bv-space-1);
+  outline: none;
+}
+.cpx-swatch-item {
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  outline: none;
+  cursor: pointer;
+}
+.cpx-swatch-item[data-hovered] {
+  border-color: var(--bv-control);
+}
+.cpx-swatch-item[data-selected],
+.cpx-swatch-item[data-focus-visible] {
+  border-color: var(--bv-link);
+}
+.cpx-swatch {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--bv-control);
+  border-radius: 50%;
 }
 
 /* ── Header avatar (as on the replay site) ────────────────────────────── */
