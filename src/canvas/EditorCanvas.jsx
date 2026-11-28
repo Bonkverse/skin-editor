@@ -5,7 +5,9 @@ import { useCanvasRenderer } from "../hooks/useCanvasRenderer";
 import { useCanvasInteraction } from "../hooks/useCanvasInteraction";
 import { useCanvasCameraControls } from "../hooks/useCanvasCameraControls";
 
-export default function EditorCanvas({ shapes, camera, overlay, baseColor, canvasBg, onActivateOverlay }) {
+// fill: size to the parent instead of the window (the beta's canvas sits
+// between side panels).
+export default function EditorCanvas({ shapes, camera, overlay, baseColor, canvasBg, onActivateOverlay, fill = false }) {
   const canvasRef = useRef(null);
 
   useCanvasRenderer(canvasRef, shapes, camera, baseColor, overlay);
@@ -33,7 +35,7 @@ export default function EditorCanvas({ shapes, camera, overlay, baseColor, canva
     <canvas
       ref={canvasRef}
       className="editor-canvas"
-      style={{ width: "100vw", height: "100vh", display: "block", cursor: "default", background: canvasBg }}
+      style={{ width: fill ? "100%" : "100vw", height: fill ? "100%" : "100vh", display: "block", cursor: "default", background: canvasBg }}
       onDragOver={onDragOver}
       onDrop={onDrop}
     />
