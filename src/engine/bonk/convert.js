@@ -1,9 +1,9 @@
 // Converting between bonk.io's skin format and the editor's shapes.
 //
-// bonk.io:  { bc: 0xRRGGBB, layers: [...] }, layers bottom→top, scale and
+// bonk.io:  { bc: 0xRRGGBB, layers: [...] }, layers top→bottom (layers[0] is drawn on top), scale and
 //           x/y in bonk units (the ball's radius is 15), angle in degrees,
 //           colors as integers.
-// Editor:   { baseColor: "#rrggbb", shapes: [...] }, shapes top→bottom,
+// Editor:   { baseColor: "#rrggbb", shapes: [...] }, shapes bottom→top (the last one is drawn on top),
 //           scale and x/y in editor pixels (BONK_UNIT_PX per bonk unit),
 //           angle in radians, colors as "#rrggbb".
 //
@@ -59,7 +59,7 @@ export function shapeToBonkLayer(shape) {
   };
 }
 
-/** bonk.io skin → { baseColor, shapes } (shapes top→bottom). */
+/** bonk.io skin → { baseColor, shapes } (shapes bottom→top). */
 export function skinToEditor(skin) {
   return {
     baseColor: colorToHex(skin.bc),
@@ -67,7 +67,7 @@ export function skinToEditor(skin) {
   };
 }
 
-/** Editor shapes (top→bottom) and base color → bonk.io skin (layers bottom→top). */
+/** Editor shapes (bottom→top) and base color → bonk.io skin (layers top→bottom). */
 export function editorToSkin(shapes, baseColor) {
   return {
     bc: hexToColor(baseColor),

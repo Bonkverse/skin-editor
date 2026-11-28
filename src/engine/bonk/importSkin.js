@@ -24,7 +24,7 @@ function finite(value, what) {
 
 /**
  * A parsed skin JSON → { baseColor: "#rrggbb", shapes: [...] } in editor space
- * (shapes top→bottom). Throws an Error saying what's wrong for anything else.
+ * (shapes bottom→top). Throws an Error saying what's wrong for anything else.
  */
 export function parseSkinJSON(data) {
   if (!data || typeof data !== "object") throw new Error("not a skin");
@@ -53,7 +53,7 @@ export function parseSkinJSON(data) {
         color: l.color,
       });
     })
-    .reverse(); // bonk layers are bottom→top; editor shapes are top→bottom
+    .reverse(); // bonk layers are top→bottom; editor shapes are bottom→top
 
   return { baseColor: colorToHex(data.bc), shapes };
 }
