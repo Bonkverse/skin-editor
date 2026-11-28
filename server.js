@@ -27,6 +27,15 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 
+// The RFC-0005 beta: beta.editor.bonkverse.io serves beta.html as its home
+// page. Both pages come from one build, so the beta ships with every deploy.
+// It is also reachable as /beta.html on any host, for checking before DNS.
+const BETA_HOST = /^beta\./;
+app.get(["/", "/index.html"], (req, res, next) => {
+  if (!BETA_HOST.test(req.hostname)) return next();
+  res.sendFile(path.join(__dirname, "dist", "beta.html"));
+});
+
 // Serve static files from dist
 app.use(express.static(path.join(__dirname, "dist")));
 
