@@ -130,3 +130,12 @@ test("removes URL-encoding applied three times", () => {
   const triple = code.replace(/\+/g, "%25252B").replace(/=/g, "%25253D");
   assert.deepEqual(decodeSkinCode(triple), decodeSkinCode(code));
 });
+
+test("a version 1 code has no base color and gets bonk's default blue", () => {
+  const v2 = Buffer.from(decodeURIComponent(encodeSkin({ bc: 0x123456, layers: [] })), "base64");
+  const v1 = Buffer.from(v2.subarray(0, v2.length - 4)); // drop the base color
+  v1[5] = 1; // version short is bytes 4-5
+  const skin = decodeSkinCode(v1.toString("base64"));
+  assert.equal(skin.bc, 0x448aff);
+  assert.deepEqual(skin.layers, []);
+});

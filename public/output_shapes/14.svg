@@ -1,4 +1,4 @@
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" height="37.85px" width="82.0px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 82.0 37.85">
-  <g transform="matrix(1.0, 0.0, 0.0, 1.0, 41.0, 11.4)">
-    <path d="M41.0 -11.4 Q2.2 64.3 -41.0 -11.4 0.5 37.45 41.0 -11.4" fill="#000000" fill-rule="evenodd" stroke="none"/>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="82" height="54" viewBox="0 0 82 54">
+  <g transform="matrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)">
+    <path d="M82 16.15 Q43.2 91.85 0 16.15 Q41.5 65 82 16.15 Z" fill="#000000" fill-rule="evenodd" stroke="none"/>
   </g></svg>

@@ -53,13 +53,16 @@ import { svgCache } from "./svgCache";
 
 const IDB_DB = "bonkverse-svgs";
 const IDB_STORE = "svgs";
-const CACHE_VERSION = 1; // bump this if SVG files change
+const CACHE_VERSION = 2; // bump this if SVG files or the measuring change
 
 function openDB() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(IDB_DB, CACHE_VERSION);
     req.onupgradeneeded = (e) => {
-      e.target.result.createObjectStore(IDB_STORE);
+      // New version: drop everything measured by the old one.
+      const db = e.target.result;
+      if (db.objectStoreNames.contains(IDB_STORE)) db.deleteObjectStore(IDB_STORE);
+      db.createObjectStore(IDB_STORE);
     };
     req.onsuccess = (e) => resolve(e.target.result);
     req.onerror = (e) => reject(e.target.error);
@@ -116,14 +119,12 @@ export async function loadAndNormalizeSvg(id) {
   };
   walk(svg);
 
-  const temp = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  temp.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  temp.style.position = "absolute";
-  temp.style.visibility = "hidden";
-  temp.appendChild(svg.cloneNode(true));
-  document.body.appendChild(temp);
-  const bbox = temp.getBBox();
-  document.body.removeChild(temp);
+  // bonk.io anchors a shape at the centre of its SVG box (width × height),
+  // not at the centre of what is drawn. Most shapes fill their box, but
+  // some don't (the smile, 14, sits in the lower part of its box), so
+  // measure the box the way bonk does. Fall back to the drawn bounds only
+  // if a file has no size.
+  const bbox = svgBox(svg) ?? measureDrawn(svg);
 
   const cx = bbox.x + bbox.width / 2;
   const cy = bbox.y + bbox.height / 2;
@@ -139,4 +140,25 @@ export async function loadAndNormalizeSvg(id) {
   await idbSet(db, `v${CACHE_VERSION}:${id}`, meta);
 
   return meta;
+}
+// The SVG's own box: width/height attributes ("82", "82.0px"), else viewBox.
+function svgBox(svg) {
+  const w = parseFloat(svg.getAttribute("width"));
+  const h = parseFloat(svg.getAttribute("height"));
+  if (w > 0 && h > 0) return { x: 0, y: 0, width: w, height: h };
+  const vb = (svg.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+  if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) return { x: 0, y: 0, width: vb[2], height: vb[3] };
+  return null;
+}
+
+function measureDrawn(svg) {
+  const temp = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  temp.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  temp.style.position = "absolute";
+  temp.style.visibility = "hidden";
+  temp.appendChild(svg.cloneNode(true));
+  document.body.appendChild(temp);
+  const bbox = temp.getBBox();
+  document.body.removeChild(temp);
+  return bbox;
 }
