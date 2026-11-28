@@ -1,6 +1,6 @@
 // src/panels/TopBar.jsx
-import { renderSkinToSVG } from "../render/renderSkinToSVG";
-import { svgToPNG } from "../render/svgToPNG";
+import { renderSkinToSVG } from "../engine/render/renderSkinToSVG";
+import { svgToPNG } from "../engine/render/svgToPNG";
 import CanvasBackgroundPicker from "../components/CanvasBackgroundPicker";
 
 export default function TopBar({

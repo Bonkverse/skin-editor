@@ -4,12 +4,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
-import { TOTAL_BONK_SHAPES } from "../src/bonk/constants.js";
-import { decodeSkinCode } from "../src/bonk/decode/decodeSkinNode.js";
-import { renderSkinToSVGFromBonk } from "../src/render/renderSkinToSVGFromBonk.js";
-import { loadAndNormalizeSvgNode } from "../src/utils/loadSvgNode.js";
+import { TOTAL_BONK_SHAPES } from "../src/engine/bonk/constants.js";
+import { decodeSkinCode } from "../src/engine/bonk/decode/decodeSkinNode.js";
+import { renderSkinToSVGFromBonk } from "../src/engine/render/renderSkinToSVGFromBonk.js";
+import { loadAndNormalizeSvgNode } from "../src/engine/shapes/loadSvgNode.js";
 
-const centers = JSON.parse(fs.readFileSync("src/utils/shapeCenters.json", "utf-8"));
+const centers = JSON.parse(fs.readFileSync("src/engine/shapes/shapeCenters.json", "utf-8"));
 
 // The renderer skips a layer whose shape it doesn't have, without an error,
 // so a missing file or center shows up only as a skin with a layer gone.

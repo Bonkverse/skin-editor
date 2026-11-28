@@ -3,12 +3,12 @@ import {
   BONK_SCALE_FACTOR,
   BONK_X_POS_FACTOR,
   BONK_Y_POS_FACTOR,
-} from "../bonk/constants";
-import { svgCache } from "../utils/svgCache";
-import { validateSkin, warnBeforeBonk } from "../bonk/validateForBonk";
-import { encodeSkin } from "../utils/encodeSkin";
+} from "../engine/bonk/constants";
+import { svgCache } from "../engine/shapes/svgCache";
+import { validateSkin, warnBeforeBonk } from "../engine/bonk/validate";
+import { encodeSkin } from "../engine/bonk/encodeSkin";
 import { toast } from "../utils/toast";
-import { parseSkinJSON } from "../bonk/importSkin";
+import { parseSkinJSON } from "../engine/bonk/importSkin";
 
 /**
  * Bonk skin import / export system

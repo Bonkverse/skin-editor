@@ -1,5 +1,5 @@
 // src/render/renderLayerToSVG.js
-import { svgCache } from "../utils/svgCache.js";
+import { svgCache } from "../shapes/svgCache.js";
 
 // Every shape a skin uses is written once into the SVG's <defs> under this id
 // (see renderSkinToSVG). Layers point at it with <use> instead of pasting the

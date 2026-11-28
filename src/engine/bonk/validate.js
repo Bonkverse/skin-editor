@@ -8,7 +8,7 @@ import {
   BONK_X_POS_FACTOR,
   BONK_Y_POS_FACTOR,
 } from "./constants";
-import { toast } from "../utils/toast";
+import { toast } from "../../utils/toast";
 
 const BONK_UNIT = 245 / 36;                     // bonk internal px per unit (≈6.80556)
 

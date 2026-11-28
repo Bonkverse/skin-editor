@@ -1,12 +1,12 @@
 // src/components/SkinEditorInner.jsx
 import { useState, useEffect, useRef } from "react";
-import { loadAllSvgs } from "../utils/loadAllSvgs.js";
-import { BONK_SCALE_FACTOR, BONK_X_POS_FACTOR, BONK_Y_POS_FACTOR } from "../bonk/constants.js";
-import { decodeSkinCode } from "../bonk/decode/decodeSkinBrowser";
-import { svgCache } from "../utils/svgCache.js";
-import { warmRasterCache, getRasterized, clearRasterCache } from "../utils/rasterCache.js";
-import { validateSkin, emitLiveToasts } from "../bonk/validateForBonk.js";
-import { renderSkinToSVG } from "../render/renderSkinToSVG.js";
+import { loadAllSvgs } from "../engine/shapes/loadAllSvgs.js";
+import { BONK_SCALE_FACTOR, BONK_X_POS_FACTOR, BONK_Y_POS_FACTOR } from "../engine/bonk/constants.js";
+import { decodeSkinCode } from "../engine/bonk/decode/decodeSkinBrowser";
+import { svgCache } from "../engine/shapes/svgCache.js";
+import { warmRasterCache, getRasterized, clearRasterCache } from "../engine/canvas/rasterCache.js";
+import { validateSkin, emitLiveToasts } from "../engine/bonk/validate.js";
+import { renderSkinToSVG } from "../engine/render/renderSkinToSVG.js";
 import { apiPost } from "../api/bonkverse";
 
 import TopBar from "../panels/TopBar";
@@ -14,9 +14,9 @@ import MainPanel from "../panels/MainPanel";
 import ShapePickerModal from "../panels/ShapePickerModal";
 import EditorCanvas from "../canvas/EditorCanvas";
 import WelcomeModal from "../modals/WelcomeModal";
-import ToastContainer from "../components/ToastContainer";
+import ToastContainer from "./ToastContainer";
 import ShortcutsModal from "../modals/ShortcutsModal";
-import { ConfirmModal, BonkLoginModal, BonkverseAuthModal, ShareSuccessModal } from "../components/EditorModals";
+import { ConfirmModal, BonkLoginModal, BonkverseAuthModal, ShareSuccessModal } from "./EditorModals";
 import { toast } from "../utils/toast";
 
 import { useCamera } from "../hooks/useCamera";

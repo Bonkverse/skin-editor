@@ -1,4 +1,4 @@
-import { svgCache } from "../utils/svgCache";
+import { svgCache } from "../engine/shapes/svgCache";
 
 export default function ShapeThumbnail({ id, size = 50, color = "#fff" }) {
   const meta = svgCache.get(id);

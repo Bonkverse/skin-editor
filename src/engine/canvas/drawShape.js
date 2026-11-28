@@ -1,6 +1,6 @@
 // src/canvas/drawShape.js
 
-import { getRasterizedSync } from "../utils/rasterCache";
+import { getRasterizedSync } from "./rasterCache";
 
 // Tracks the last color that successfully rendered per shape id.
 // Used as fallback while a new color's image is being async-loaded,

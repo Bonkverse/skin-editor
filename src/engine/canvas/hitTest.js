@@ -10,7 +10,7 @@
 //
 // We test shapes in reverse order (top layer first, matching visual stacking).
 
-import { svgCache } from "../utils/svgCache";
+import { svgCache } from "../shapes/svgCache";
 
 /**
  * Returns the index of the topmost shape at world position (wx, wy),

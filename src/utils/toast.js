@@ -3,7 +3,7 @@
 // canvas hooks, keyboard handlers — no React context needed.
 //
 // Usage:
-//   import { toast } from "../utils/toast";
+//   import { toast } from "./toast";
 //   toast("Shape pasted!");
 //   toast("Overlay mode on", { type: "info", duration: 1800 });
 //   toast("Deleted 3 shapes", { type: "warn" });

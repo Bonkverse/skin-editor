@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { decodeSkinCode } from "../src/bonk/decode/decodeSkinNode.js";
-import { encodeSkin } from "../src/utils/encodeSkin.js";
+import { decodeSkinCode } from "../src/engine/bonk/decode/decodeSkinNode.js";
+import { encodeSkin } from "../src/engine/bonk/encodeSkin.js";
 
 // Real skin codes from the Bonkverse gallery whose layer lists have empty
 // slots (layers removed in bonk.io). Before the fix the decoder threw on the

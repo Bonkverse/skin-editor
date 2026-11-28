@@ -7,7 +7,7 @@ import { svgCache } from "./svgCache.js";
 // Load shape centers manually (Node-safe, no import assertions)
 const centersPath = path.resolve(
   process.cwd(),
-  "src/utils/shapeCenters.json"
+  "src/engine/shapes/shapeCenters.json"
 );
 
 const centers = JSON.parse(

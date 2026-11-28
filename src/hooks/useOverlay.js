@@ -1,6 +1,6 @@
 // src/hooks/useOverlay.js
 import { useState } from "react";
-import { BALL_RADIUS_PX } from "../bonk/constants";
+import { BALL_RADIUS_PX } from "../engine/bonk/constants";
 
 export function useOverlay() {
   const [overlay, setOverlay] = useState({

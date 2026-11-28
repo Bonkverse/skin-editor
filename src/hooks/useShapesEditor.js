@@ -1,6 +1,6 @@
 // src/hooks/useShapesEditor.js
 import { useState, useRef } from "react";
-import { svgCache } from "../utils/svgCache.js";
+import { svgCache } from "../engine/shapes/svgCache.js";
 
 export function useShapesEditor() {
   const [shapes, setShapes] = useState([]);
