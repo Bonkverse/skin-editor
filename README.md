@@ -1,179 +1,86 @@
-🎨 Bonkverse Skin Editor
-========================
+Bonkverse Skin Editor
+=====================
 
-The **Bonkverse Skin Editor** is a modern, web-based editor for creating, editing, and exporting **Bonk.io skins**.\
-It provides a visual, canvas-based workflow that mirrors Bonk.io's internal coordinate system while offering powerful quality-of-life features not available in the default editor.
+A web editor for making **bonk.io skins**: place, colour and arrange bonk.io's 115 shapes on the ball, then wear the skin in bonk.io or publish it to [Bonkverse](https://bonkverse.io).
 
-🔗 **Live Editor:** <https://editor.bonkverse.io>\
-🚆 **Railway Deploy:** <https://bv-skin-editor-production.up.railway.app/>
+- **Live:** <https://editor.bonkverse.io>
+- **Railway:** service `bv-skin-editor` in the Bonkverse project (<https://bv-skin-editor-production.up.railway.app/>)
 
+The editor is being rebuilt under **RFC-0005 (Skin editor revamp)**: a new interface on Bonkverse/ui on top of the engine in `src/bonk`, `src/render` and `src/canvas`. Phase 0 (this cleanup) comes first.
 
-✨ Features
-----------
+Stack
+-----
 
--   🧩 **Full Bonk.io shape library** (SVG-based, resolution-independent)
--   🖱️ **Drag, rotate, scale shapes directly on the canvas**
--   🎯 **Accurate Bonk.io coordinate mapping**
--   🎨 **Advanced color picker**
--   📦 **Layer management** (reorder, multi-select, grouping)
--   🔄 **Flip X / Flip Y**
--   📋 **Import / export Bonk.io skin JSON**
--   🧠 **Paste skin codes or individual layers**
--   🖼️ **Image overlay for tracing reference art**
--   ⌨️ **Keyboard shortcuts**
--   🚀 **Fast Vite + React architecture**
+- **Frontend:** React 19 + Vite, drawing to one `<canvas>`
+- **Colour picker:** React Aria Components
+- **Server:** Express (`server.js`): serves the built editor and the SVG→PNG render API Bonkverse uses for skin images
+- **Package manager:** pnpm (`packageManager` in `package.json`; Railway installs from `pnpm-lock.yaml`)
+- **Deploy:** Railway (Railpack), behind Cloudflare
 
-Designed to be both:
-
--   **Beginner-friendly** for casual skin creators
--   **Powerful enough** for advanced Bonk.io artists
-
-🛠️ Tech Stack
---------------
-
--   **Frontend:** React + Vite
--   **Styling:** CSS (custom UI)
--   **Icons:** `react-icons`
--   **Color Picker:** `react-colorful`
--   **Backend (minimal):** Express (static serving)
--   **Deployment:** Railway
--   **DNS / Security:** Cloudflare
-
-📂 Project Structure
---------------------
+Project structure
+-----------------
 
 ```
 skin-editor/
-├── public/                # Static assets
+├── public/output_shapes/   # the 115 bonk.io shapes as SVG (1.svg … 115.svg)
 ├── src/
-│   ├── assets/            # Images, icons
-│   ├── components/        # React components
-│   ├── utils/             # Helper utilities (math, transforms, etc.)
-│   ├── App.jsx            # Main editor component
-│   ├── main.jsx           # React entry point
-│   ├── App.css
-│   └── index.css
-├── dist/                  # Production build output
-├── server.js              # Express server (Railway)
-├── vite.config.js
-├── package.json
-└── README.md
+│   ├── bonk/               # skin codes: decode, encode, import, bonk.io limits (validateForBonk)
+│   ├── render/             # skin → SVG / PNG
+│   ├── canvas/             # drawing and hit testing on the editor canvas
+│   ├── hooks/              # editor state: shapes, camera, overlay, interaction
+│   ├── panels/, components/, modals/   # the current interface
+│   ├── api/, auth/         # calls to bonkverse.io
+│   ├── App.jsx, main.jsx, index.css
+├── tests/                  # node --test: decoding, import, shapes
+├── server.js               # static host + render API
+└── .github/workflows/ci.yml
 ```
 
-
-🚀 Local Development
---------------------
-
-### 1\. Install dependencies
+Local development
+-----------------
 
 ```bash
-npm install
+corepack enable          # once, so `pnpm` matches the version in package.json
+pnpm install
+pnpm dev                 # http://localhost:5173
 ```
 
-### 2\. Run the development server
+The editor talks to bonkverse.io for login, Wear and Publish. Copy `.env.example` to `.env` and point `VITE_BONKVERSE_BASE_URL` at a local Bonkverse (default `http://localhost:8000`).
+
+Checks (CI runs all three on every pull request):
 
 ```bash
-npm run dev
+pnpm run lint
+pnpm test
+pnpm run build
 ```
 
-Vite will start the app at:
+Production
+----------
 
-`http://localhost:5173`
+Railway builds with `pnpm install --frozen-lockfile` and `npm run build`, then starts `node server.js` (the `start` script), which serves `dist/` on `PORT`. `dist/` is build output and isn't committed. Railway's build and deploy settings live in its dashboard.
 
+`editor.bonkverse.io` is a Cloudflare-proxied CNAME to Railway (SSL mode Full).
 
-🏗️ Production Build
---------------------
+Known limitations
+-----------------
 
-To generate a production build:
+- bonk.io rounds floats, so positions can differ very slightly in game.
+- bonk.io drops a whole skin with more than 16 layers; the editor warns but doesn't stop you.
+- The editor assumes bonk.io's default ball radius.
 
-```bash
-npm run build
-```
+Philosophy
+----------
 
-Preview the production build locally:
+This editor is part of the larger **Bonkverse** ecosystem, a community-driven effort to preserve bonk.io creativity, give creators better tools, and make attribution, discovery and sharing possible.
 
-```bash
-npm run preview
-```
+Contributing
+------------
 
+Pull requests are welcome, especially for UI polish, performance, editor UX and coordinate accuracy. Keep each change focused, and make sure lint, tests and the build pass.
 
-🌐 Deployment (Railway)
------------------------
-
-The editor is deployed on **Railway** using a minimal Express server.
-
-### Start command
-
-```npm start```
-
-Which runs:
-
-```node server.js```
-
-### server.js (overview)
-
--   Serves `/dist`
--   Handles SPA routing fallback
--   Designed to work behind Cloudflare
-
-🔐 DNS & Cloudflare Notes
--------------------------
-
--   `editor.bonkverse.io` is a **CNAME → Railway**
--   Cloudflare proxy is enabled
--   SSL mode: **Full**
--   All DNS records are managed in **Cloudflare**, not Namecheap
-
-📤 Importing & Exporting Skins
-------------------------------
-
-### Supported formats
-
--   Full Bonk.io skin JSON
--   Individual skin layers
--   Decoded skin objects
-
-### Export
-
--   Produces Bonk.io-compatible JSON
--   Can be re-encoded and worn directly in-game
-
-⚠️ Known Limitations
---------------------
-
--   Bonk.io internally uses floating-point rounding that may cause **tiny positional differences**
--   Skin theft prevention is **out of scope** for the editor itself
--   Editor currently assumes **Bonk.io default ball radius**
-
-These are actively being refined as part of Bonkverse.
-
-
-🧠 Philosophy
--------------
-
-This editor is part of the larger **Bonkverse** ecosystem --- a community-driven effort to:
--   Preserve Bonk.io creativity
--   Give creators better tools
--   Enable attribution, discovery, and sharing
-
-This project prioritizes **clarity, performance, and creative freedom**.
-
-
-🤝 Contributing
----------------
-
-Pull requests are welcome --- especially for:
-
--   UI polish
--   Performance improvements
--   Editor UX enhancements
--   Coordinate accuracy improvements
-
-Please keep changes focused and well-documented.
-
-
-🤖 AI Usage
----------------
+AI usage
+--------
 
 Yes this code was made with the help of ChatGPT. What does this mean? It means that most likely the code you're about to see is gonna be shit.
 The purpose of making this repo public and open source is to step away from AI-generated code into something useful and made by community members.

@@ -23,7 +23,12 @@ export default defineConfig([
       },
     },
     rules: {
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^_' }],
     },
+  },
+  {
+    // Code that runs in Node: the server, its render helpers and the tests.
+    files: ['server.js', 'tests/**/*.js', 'src/bonk/decode/decodeSkinNode.js', 'src/utils/loadSvgNode.js', '*.config.js'],
+    languageOptions: { globals: globals.node },
   },
 ])
