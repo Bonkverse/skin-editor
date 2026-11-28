@@ -40,6 +40,15 @@ export function useShapesEditor() {
     setFuture([]);
   }
 
+  // Start over with these shapes and no undo history (opening another skin).
+  function replaceShapes(nextShapes) {
+    previewBaseRef.current = null;
+    setHistory([]);
+    setFuture([]);
+    setShapes(nextShapes);
+    _setSelected([]);
+  }
+
   function commitShapes(nextShapes) {
     setShapes((prev) => {
       recordHistory(prev, true);
@@ -247,7 +256,7 @@ export function useShapesEditor() {
     deleteShape, deleteSelected,
     moveShapeUp, moveShapeDown,
     undo, redo,
-    commitShapes, setShapes,
+    commitShapes, setShapes, replaceShapes,
     getShapeMarkup,
   };
 }
