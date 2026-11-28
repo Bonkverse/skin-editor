@@ -11,6 +11,9 @@
 // Any slot (dense or associative) may hold AMF3 null (0x01) or undefined
 // (0x00) instead of a layer. Layers come out in slot order.
 
+// bonk.io's default base color (#448aff), used when a code has none.
+export const DEFAULT_BASE_COLOR = 0x448aff;
+
 export function decodeSkinBytes(bytes) {
   try {
     return readSkin(bytes, false);
@@ -118,7 +121,7 @@ function readSkin(bytes, oneByteCount) {
   readU8(); // 0x07
   readU8(); // 0x03
   readU8(); // 'a'
-  readU16(); // version
+  const version = readU16(); // 2 for every current skin; older codes have no base color
   readU8(); // 0x09 (array)
 
   const denseCount = (oneByteCount ? readU8() : readU29()) >> 1;
@@ -148,7 +151,9 @@ function readSkin(bytes, oneByteCount) {
   const layers = slots.map(([, layer]) => layer);
 
   // --- BASE COLOR ---
-  const bc = readU32() >>> 0;
+  // Like bonk.io's Skin.fromString: only version 2+ carries one; older codes
+  // get bonk's default blue.
+  const bc = version >= 2 ? readU32() >>> 0 : DEFAULT_BASE_COLOR;
 
   return { bc, layers };
 }
