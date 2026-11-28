@@ -47,7 +47,7 @@ export default function SkinEditorInner() {
   const [shareUrl, setShareUrl] = useState(null);
 
   const panelSetTab = useRef(null);
-  const prevValidation = useRef({ atLimit: false, overLimit: false, tooMany: false, large: 0, off: 0, small: 0 });
+  const prevValidation = useRef({ atLimit: false, overLimit: false, tooMany: false, large: 0, off: 0, small: 0, angle: 0 });
 
   const bonk = useBonkSerializer(shapes, baseColor, setBaseColor);
 
@@ -126,7 +126,7 @@ export default function SkinEditorInner() {
 
   // ── Wear / Publish ────────────────────────────────────────────
   const ISSUE_BODY =
-    "Some shapes will break in bonk (reset to 0.25, moved to origin, or the whole skin dropped if over 16 layers).";
+    "Some shapes will change in bonk (too big → scale 0.25, too far → moved to the middle, over-rotated → 0°), or with over 16 shapes other players will see only your base colour.";
 
   async function doWear() {
     const body = new URLSearchParams({ skin_code: bonk.buildSkinCode() });

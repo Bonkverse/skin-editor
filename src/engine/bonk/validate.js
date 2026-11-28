@@ -8,9 +8,18 @@ import { toBonkUnits } from "./convert.js";
 const BONK_UNIT = 245 / 36;                     // bonk internal px per unit (≈6.80556)
 
 export const BONK_SCALE_MAX  = 10;              // makeSafe: |scale|>10 → 0.25 (DESTRUCTIVE on load)
-export const BONK_SCALE_MIN  = 0.08 / BONK_UNIT; // ≈0.011755: renderer skips below this (soft)
+// Menu previews (AvatarRenderer.createImage) skip a layer when
+// scale × (previewSize/36) < 0.08. This uses the largest preview (245 px), so
+// it is the smallest scale that shows anywhere; smaller previews (lobby list,
+// chat) drop layers a bit bigger than this too. In a match every layer draws.
+export const BONK_SCALE_MIN  = 0.08 / BONK_UNIT; // ≈0.011755 (soft)
 export const BONK_POS_HARD   = 99999;           // makeSafe: |x|,|y|>99999 → 0 (DESTRUCTIVE on load)
-export const BONK_MAX_LAYERS = 16;              // fromObject: >16 → ENTIRE skin discarded (DESTRUCTIVE)
+export const BONK_ANGLE_MAX  = 9999;            // makeSafe: |angle|>9999° → 0 (DESTRUCTIVE on load)
+// fromObject (how other players, the lobby and replays get your skin) keeps
+// the layers only if there are 0..16 of them; otherwise they're all dropped
+// and only the base colour shows. Your own skin, loaded from its code, still
+// shows every layer to you.
+export const BONK_MAX_LAYERS = 16;
 
 // ── Off-canvas: oriented bounding box (rotated, scaled) vs ball circle ───────
 // All in editor pixels — shape center (s.x,s.y), half-extents from svgCache,
@@ -48,11 +57,16 @@ export function editorShapeIssues(s, meta) {
   if (bonkScale > BONK_SCALE_MAX) {
     out.push({ level: "error", code: "large", msg: `scale ${bonkScale.toFixed(2)} > 10 — bonk resets it to 0.25` });
   } else if (bonkScale > 0 && bonkScale < BONK_SCALE_MIN) {
-    out.push({ level: "warn", code: "small", msg: `scale ${bonkScale.toFixed(4)} too small — bonk won't draw it` });
+    out.push({ level: "warn", code: "small", msg: `scale ${bonkScale.toFixed(4)} is tiny — it may not show in bonk's small previews` });
   }
 
   if (Math.abs(bonkX) > BONK_POS_HARD || Math.abs(bonkY) > BONK_POS_HARD) {
     out.push({ level: "error", code: "pos", msg: `position out of range — bonk resets it to (0,0)` });
+  }
+
+  const degrees = ((s.angle || 0) * 180) / Math.PI; // editor angle is radians
+  if (Math.abs(degrees) > BONK_ANGLE_MAX) {
+    out.push({ level: "error", code: "angle", msg: `angle ${Math.round(degrees)}° is past ±${BONK_ANGLE_MAX}° — bonk resets it to 0°` });
   }
 
   if (isShapeOffCanvas(s, meta)) {
@@ -73,7 +87,7 @@ export function validateSkin(shapeList, svgCache) {
   const tooMany  = shapeList.length > BONK_MAX_LAYERS;
 
   const count = (code) => perShape.filter((p) => p.issues.some((x) => x.code === code)).length;
-  const counts = { tooMany, large: count("large"), off: count("offcanvas"), small: count("small") };
+  const counts = { tooMany, large: count("large"), off: count("offcanvas"), small: count("small"), angle: count("angle") };
 
   return { perShape, errors, warnings, tooMany, counts, ok: errors.length === 0 && !tooMany };
 }

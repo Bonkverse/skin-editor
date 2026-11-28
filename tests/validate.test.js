@@ -43,3 +43,12 @@ test("counts add up per problem", () => {
     [1, 1, 0, 1, 1],
   );
 });
+
+test("an angle past ±9999° is an error (bonk resets it to 0); 9999° is fine", () => {
+  const deg = (d) => (d * Math.PI) / 180;
+  assert.deepEqual(codes(shape({ angle: deg(9999) })), []);
+  const issues = editorShapeIssues(shape({ angle: deg(-10000) }), meta);
+  assert.equal(issues[0].code, "angle");
+  assert.equal(issues[0].level, "error");
+  assert.equal(validateSkin([shape({ angle: deg(10000) })], cache).ok, false);
+});
