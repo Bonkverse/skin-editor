@@ -35,3 +35,16 @@ test("the whisp (shape 115) renders", () => {
   const svg = renderSkinToSVGFromBonk(skin);
   assert.match(svg, /<path d="M20\.25 -17\.2/); // the whisp's outline
 });
+
+// bonk.io anchors each shape at the centre of its SVG box. These six used to
+// have a different box from bonk's (GameResources.svgStrings), so they sat in
+// the wrong place or at the wrong size.
+test("shapes 14, 72, 75, 79, 81 and 85 use bonk's SVG boxes", () => {
+  const boxes = { 14: [82, 54], 72: [38.9, 100], 75: [19, 100], 79: [100, 100], 81: [57.1, 100], 85: [33, 33] };
+  for (const [id, [w, h]] of Object.entries(boxes)) {
+    const svg = fs.readFileSync(path.join("public/output_shapes", `${id}.svg`), "utf8");
+    assert.equal(parseFloat(svg.match(/width="([\d.]+)/)[1]), w, `shape ${id} width`);
+    assert.equal(parseFloat(svg.match(/height="([\d.]+)/)[1]), h, `shape ${id} height`);
+    assert.deepEqual(centers[id], { cx: w / 2, cy: h / 2 }, `shape ${id} center`);
+  }
+});
