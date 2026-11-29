@@ -81,7 +81,9 @@ function Layers({ shapes, getShapes, report, baseColor, personal, image }) {
   function move(from, to) {
     if (to === from) return;
     const api = getShapes();
-    api.applyOrder(moveTo(api.shapes, from, to));
+    // Reordering keeps whatever was selected (often nothing), so the panel
+    // stays on the layers instead of switching to the moved shape.
+    api.applyOrder(moveTo(api.shapes, from, to, api.selectedIndices));
   }
 
   // Which display position the pointer is over, from the rows' midpoints.
