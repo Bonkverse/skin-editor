@@ -5,6 +5,8 @@
 import { memo, useCallback, useRef, useState } from "react";
 import ShapeThumbnail from "../components/ShapeThumbnail";
 import { shapeName } from "../engine/shapes/catalog.js";
+import { displayName } from "./personal.js";
+import { ShapeNotes } from "./Mine.jsx";
 import ColorPicker from "../components/ColorPicker";
 
 // Redraws only when its colour or handlers change, not on every frame of a
@@ -40,7 +42,7 @@ function NumberField({ label, value, onCommit }) {
   );
 }
 
-export default function Inspector({ shapes, baseColor, setBaseColor }) {
+export default function Inspector({ shapes, baseColor, setBaseColor, personal, updatePersonal }) {
   const sel = shapes.selectedIndices;
 
   // Stable colour handlers (the shapes API object is new every render).
@@ -114,9 +116,9 @@ export default function Inspector({ shapes, baseColor, setBaseColor }) {
           <ShapeThumbnail id={s.id} size={30} color="currentColor" />
         </span>
         <div>
-          <h2 className="be-panel-title">{shapeName(s.id)}</h2>
+          <h2 className="be-panel-title">{displayName(s.id, personal)}</h2>
           <div className="be-meta">
-            Shape {s.id} · layer {shapes.shapes.length - index} from the top
+            {personal.names[s.id] ? `${shapeName(s.id)} · ` : ""}Shape {s.id} · layer {shapes.shapes.length - index} from the top
           </div>
         </div>
       </div>
@@ -145,6 +147,7 @@ export default function Inspector({ shapes, baseColor, setBaseColor }) {
           <Icon name="trash" size={16} /> Delete
         </button>
       </div>
+      <ShapeNotes id={s.id} personal={personal} update={updatePersonal} />
     </section>
   );
 }

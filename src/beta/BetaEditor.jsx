@@ -34,6 +34,7 @@ import Toasts from "./Toasts.jsx";
 import PhoneSheet from "./PhoneSheet.jsx";
 import QuickAdd from "./QuickAdd.jsx";
 import { readRecent, pushRecent, readSet, writeSet } from "./shelfPrefs.js";
+import { readPersonal, writePersonal } from "./personal.js";
 import { useMediaQuery } from "./useMediaQuery.js";
 import {
   DEFAULT_BASE,
@@ -211,6 +212,15 @@ export default function BetaEditor() {
     writeSet(next);
   }, []);
   const [recent, setRecent] = useState(readRecent);
+  // "Mine": this person's own categories, names and tags (personal.js).
+  const [personal, setPersonal] = useState(readPersonal);
+  const updatePersonal = useCallback((change) => {
+    setPersonal((p) => {
+      const next = change(p);
+      if (next !== p) writePersonal(next);
+      return next;
+    });
+  }, []);
   const [quickAdd, setQuickAdd] = useState(false);
 
   // Stable, so the memoised shelf doesn't redraw while shapes change.
@@ -335,10 +345,20 @@ export default function BetaEditor() {
           <PhoneSheet
             selectedCount={shapes.selectedIndices.length}
             shapes={
-              <Shelf open embedded ready={svgsReady} onAdd={addShape} set={shapeSet} setSet={setShapeSet} recent={recent} />
+              <Shelf
+                open
+                embedded
+                ready={svgsReady}
+                onAdd={addShape}
+                set={shapeSet}
+                setSet={setShapeSet}
+                recent={recent}
+                personal={personal}
+                updatePersonal={updatePersonal}
+              />
             }
-            layers={<Layers shapes={shapes} report={report} baseColor={baseColor} />}
-            edit={<Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} />}
+            layers={<Layers shapes={shapes} report={report} baseColor={baseColor} personal={personal} />}
+            edit={<Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} />}
           />
         </div>
       ) : (
@@ -351,16 +371,18 @@ export default function BetaEditor() {
             set={shapeSet}
             setSet={setShapeSet}
             recent={recent}
+            personal={personal}
+            updatePersonal={updatePersonal}
           />
           {stage}
           <aside className="be-side" aria-label="Selected shape and layers">
-            <Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} />
-            <Layers shapes={shapes} report={report} baseColor={baseColor} />
+            <Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} />
+            <Layers shapes={shapes} report={report} baseColor={baseColor} personal={personal} />
           </aside>
         </div>
       )}
 
-      {quickAdd && svgsReady && <QuickAdd onAdd={addShape} onClose={() => setQuickAdd(false)} recent={recent} />}
+      {quickAdd && svgsReady && <QuickAdd onAdd={addShape} onClose={() => setQuickAdd(false)} recent={recent} personal={personal} />}
       <Toasts />
     </div>
   );
