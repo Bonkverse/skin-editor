@@ -216,7 +216,7 @@ kbd {
 
 .be-tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--bv-space-1);
 }
 
@@ -225,8 +225,9 @@ kbd {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  height: 58px;
+  gap: 3px;
+  height: 76px;
+  padding: var(--bv-space-1) 2px;
   border: 1px solid var(--bv-divider);
   border-radius: var(--bv-radius-sm);
   background: var(--bv-inset);
@@ -241,6 +242,146 @@ kbd {
 .be-tile:hover {
   border-color: var(--bv-text);
   background: var(--bv-hover);
+}
+
+.be-tile__name {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 100%;
+  padding: 0 2px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 11px;
+  line-height: 1.15;
+  text-align: center;
+}
+
+/* Bonkverse | BonkLeagues */
+.be-segmented {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius-sm);
+  background: var(--bv-inset);
+}
+.be-segmented__btn {
+  flex: 1;
+  min-height: 32px;
+  border: 0;
+  border-radius: var(--bv-radius-sm);
+  background: none;
+  color: var(--bv-muted);
+  font: inherit;
+  font-size: var(--bv-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.be-segmented__btn[aria-checked="true"] {
+  background: var(--bv-selected);
+  color: var(--bv-heading);
+}
+
+.be-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bv-space-1);
+}
+.be-chip {
+  min-height: 28px;
+  padding: 0 var(--bv-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--bv-radius-pill);
+  background: var(--bv-inset);
+  color: var(--bv-text);
+  font: inherit;
+  font-size: var(--bv-text-xs);
+  cursor: pointer;
+}
+.be-chip:hover {
+  background: var(--bv-hover);
+}
+.be-chip[aria-pressed="true"] {
+  border-color: var(--bv-link);
+  background: var(--bv-selected);
+}
+
+.be-shelf section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bv-space-1);
+}
+.be-shelf h3.be-section-label {
+  margin: var(--bv-space-1) 0 0;
+  font-weight: 600;
+}
+
+/* ── Quick add (Q) ────────────────────────────────────────────────────── */
+
+.be-quick {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+}
+.be-quick__backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--bv-header);
+  opacity: 0.5;
+}
+.be-quick__box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bv-space-2);
+  width: min(440px, calc(100vw - 2 * var(--bv-space-3)));
+  max-height: 70vh;
+  padding: var(--bv-space-3);
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius);
+  background: var(--bv-card);
+  box-shadow: var(--bv-shadow);
+}
+.be-quick__input {
+  width: 100%;
+  font-size: var(--bv-text-md);
+}
+.be-quick__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.be-quick__item {
+  display: flex;
+  align-items: center;
+  gap: var(--bv-space-2);
+  min-height: 40px;
+  padding: 0 var(--bv-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--bv-radius-sm);
+  cursor: pointer;
+}
+.be-quick__item[aria-selected="true"] {
+  border-color: var(--bv-link);
+  background: var(--bv-selected);
+}
+.be-quick__empty,
+.be-quick__foot {
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+}
+.be-quick__empty {
+  padding: var(--bv-space-2);
+}
+.be-quick__label {
+  margin: 0;
 }
 
 /* ── Stage (canvas) ───────────────────────────────────────────────────── */
@@ -873,11 +1014,24 @@ kbd {
   overflow: visible;
 }
 .be-shelf--embedded .be-tiles {
-  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
 }
 .be-shelf--embedded .be-tile {
-  height: 64px;
+  height: 76px;
 }
 .be-sheet .cpx-area {
   height: 140px;
+}
+
+/* Phones: categories are one row you swipe, so shapes start sooner. */
+.be-sheet .be-chips {
+  flex-wrap: nowrap;
+  margin: 0 calc(-1 * var(--bv-space-3));
+  padding: 0 var(--bv-space-3) 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.be-sheet .be-chip {
+  flex-shrink: 0;
+  min-height: 36px;
 }

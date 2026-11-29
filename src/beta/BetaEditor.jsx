@@ -32,6 +32,8 @@ import Inspector from "./Inspector.jsx";
 import Layers from "./Layers.jsx";
 import Toasts from "./Toasts.jsx";
 import PhoneSheet from "./PhoneSheet.jsx";
+import QuickAdd from "./QuickAdd.jsx";
+import { readRecent, pushRecent, readSet, writeSet } from "./shelfPrefs.js";
 import { useMediaQuery } from "./useMediaQuery.js";
 import {
   DEFAULT_BASE,
@@ -45,6 +47,7 @@ import {
 } from "./draft.js";
 
 const HINTS_KEY = "bv-editor-hints";
+const NEW_SHAPE_SIZE = 0.25; // a new shape's longer side, as a share of the ball's width
 
 /** The camera that fits the whole ball in a w × h canvas with some room. */
 function fitCamera(w, h) {
@@ -200,14 +203,43 @@ export default function BetaEditor() {
     }
   }
 
+  // The shape panel's category set (Bonkverse or BonkLeagues) and Recent,
+  // remembered in this browser.
+  const [shapeSet, setShapeSetState] = useState(readSet);
+  const setShapeSet = useCallback((next) => {
+    setShapeSetState(next);
+    writeSet(next);
+  }, []);
+  const [recent, setRecent] = useState(readRecent);
+  const [quickAdd, setQuickAdd] = useState(false);
+
   // Stable, so the memoised shelf doesn't redraw while shapes change.
   // addShape is read through a ref because useShapesEditor makes a new one
   // each render.
   const addShapeRef = useRef(shapes.addShape);
   addShapeRef.current = shapes.addShape;
   const addShape = useCallback((id) => {
-    // In the middle, black, at the shape's own size, as the current editor.
-    addShapeRef.current(id);
+    // In the middle, black, sized so its longer side is a quarter of the
+    // ball's width (shapes' own sizes vary from 20 to 100+ units).
+    const meta = svgCache.get(id);
+    const longest = meta ? Math.max(meta.w, meta.h) : 100;
+    const scale = Math.round(((NEW_SHAPE_SIZE * 2 * BALL_RADIUS_PX) / longest) * 100) / 100;
+    addShapeRef.current(id, { scale });
+    setRecent((list) => pushRecent(list, id));
+  }, []);
+
+  // Q opens quick add, unless someone is typing.
+  useEffect(() => {
+    function onKey(e) {
+      if (e.key !== "q" && e.key !== "Q") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = document.activeElement;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      e.preventDefault();
+      setQuickAdd(true);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   const count = shapes.shapes.length;
@@ -303,7 +335,7 @@ export default function BetaEditor() {
           <PhoneSheet
             selectedCount={shapes.selectedIndices.length}
             shapes={
-              <Shelf open embedded ready={svgsReady} onAdd={addShape} />
+              <Shelf open embedded ready={svgsReady} onAdd={addShape} set={shapeSet} setSet={setShapeSet} recent={recent} />
             }
             layers={<Layers shapes={shapes} report={report} baseColor={baseColor} />}
             edit={<Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} />}
@@ -311,7 +343,15 @@ export default function BetaEditor() {
         </div>
       ) : (
         <div className="be-work">
-          <Shelf open={shelfOpen} setOpen={setShelfOpen} ready={svgsReady} onAdd={addShape} />
+          <Shelf
+            open={shelfOpen}
+            setOpen={setShelfOpen}
+            ready={svgsReady}
+            onAdd={addShape}
+            set={shapeSet}
+            setSet={setShapeSet}
+            recent={recent}
+          />
           {stage}
           <aside className="be-side" aria-label="Selected shape and layers">
             <Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} />
@@ -320,6 +360,7 @@ export default function BetaEditor() {
         </div>
       )}
 
+      {quickAdd && svgsReady && <QuickAdd onAdd={addShape} onClose={() => setQuickAdd(false)} recent={recent} />}
       <Toasts />
     </div>
   );
