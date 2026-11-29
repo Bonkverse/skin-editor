@@ -40,6 +40,17 @@ export function useShapesEditor() {
     setFuture([]);
   }
 
+  // Change many shapes at once, each differently (e.g. rotating a group).
+  // change(prev) returns the new list; commit:false previews like the other
+  // updates, and the commit records one undo step back to before the drag.
+  function changeShapes(change, opts = {}) {
+    const { commit = true } = opts;
+    setShapes(prev => {
+      recordHistory(prev, commit);
+      return change(prev);
+    });
+  }
+
   // Start over with these shapes and no undo history (opening another skin).
   function replaceShapes(nextShapes) {
     previewBaseRef.current = null;
@@ -256,7 +267,7 @@ export function useShapesEditor() {
     deleteShape, deleteSelected,
     moveShapeUp, moveShapeDown,
     undo, redo,
-    commitShapes, setShapes, replaceShapes,
+    commitShapes, setShapes, replaceShapes, changeShapes,
     getShapeMarkup,
   };
 }

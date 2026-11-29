@@ -1,3 +1,4 @@
+import { singleHandles, groupHandles } from "./handles.js";
 // src/canvas/drawSelectionOverlay.js
 
 const HANDLE_RADIUS = 7;
@@ -8,11 +9,68 @@ let handleHitScale = 1;
 export function setHandleHitScale(scale) {
   handleHitScale = scale;
 }
+export function getHandleHitScale() {
+  return handleHitScale;
+}
+
+// "combined": one corner handle that scales and rotates (the current
+// editor). "separate": four corner handles that scale and a rotate handle
+// above the top edge (the RFC-0005 beta; see handles.js). EditorCanvas sets
+// this from its `handles` prop.
+let handleMode = "combined";
+export function setHandleMode(mode) {
+  handleMode = mode;
+}
+export function getHandleMode() {
+  return handleMode;
+}
+
+/** Corner squares, and the rotate handle on its stem from the top edge. */
+function drawSeparateHandles(ctx, handles, zoom) {
+  const sw = BOX_STROKE / zoom;
+  const hr = HANDLE_RADIUS / zoom;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(handles.top.x, handles.top.y);
+  ctx.lineTo(handles.rotate.x, handles.rotate.y);
+  ctx.strokeStyle = BOX_COLOR; ctx.lineWidth = sw; ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(handles.rotate.x, handles.rotate.y, hr, 0, Math.PI * 2);
+  ctx.fillStyle = HANDLE_FILL; ctx.fill();
+  ctx.strokeStyle = HANDLE_STROKE; ctx.lineWidth = sw; ctx.stroke();
+  const half = hr * 0.8;
+  for (const c of handles.corners) {
+    ctx.fillStyle = CORNER_FILL;
+    ctx.fillRect(c.x - half, c.y - half, half * 2, half * 2);
+    ctx.strokeStyle = BOX_COLOR;
+    ctx.strokeRect(c.x - half, c.y - half, half * 2, half * 2);
+  }
+  ctx.restore();
+}
+
+/** Snap guide lines across the canvas while a drag is snapped. */
+export function drawGuides(ctx, guides, zoom) {
+  if (!guides?.length) return;
+  const far = 100000;
+  ctx.save();
+  ctx.strokeStyle = GUIDE_COLOR;
+  ctx.lineWidth = 1 / zoom;
+  ctx.setLineDash([4 / zoom, 4 / zoom]);
+  for (const g of guides) {
+    ctx.beginPath();
+    if (g.axis === "x") { ctx.moveTo(g.at, -far); ctx.lineTo(g.at, far); }
+    else { ctx.moveTo(-far, g.at); ctx.lineTo(far, g.at); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 const BOX_STROKE = 1.5;
 const BOX_COLOR = "#00ffcc";
 const HANDLE_FILL = "#00ffcc";
 const HANDLE_STROKE = "#003333";
 const MULTI_BOX_COLOR = "rgba(0,255,204,0.45)"; // dimmer for individual boxes in multi-select
+const CORNER_FILL = "#ffffff";
+const GUIDE_COLOR = "#ff4fd8"; // magenta: stands out from the teal selection
 
 // ── Single selection ─────────────────────────────────────────────────────────
 export function drawSelectionOverlay(ctx, shape, svgCache, zoom) {
@@ -43,6 +101,11 @@ export function drawSelectionOverlay(ctx, shape, svgCache, zoom) {
   ctx.closePath();
   ctx.strokeStyle = BOX_COLOR; ctx.lineWidth = sw; ctx.stroke();
   ctx.restore();
+
+  if (handleMode === "separate") {
+    drawSeparateHandles(ctx, singleHandles(shape, meta, zoom), zoom);
+    return;
+  }
 
   ctx.save();
   ctx.beginPath();
@@ -124,7 +187,11 @@ export function drawMultiSelectionOverlay(ctx, shapes, selectedIndices, svgCache
   ctx.setLineDash([]);
   ctx.restore();
 
-  // ── 3. Handle at top-right of combined box ─────────────────────
+  // ── 3. Handles ─────────────────────────────────────────────────
+  if (handleMode === "separate") {
+    drawSeparateHandles(ctx, groupHandles({ minX, minY, maxX, maxY }, zoom), zoom);
+    return;
+  }
   const hx = maxX;
   const hy = minY;
   ctx.save();

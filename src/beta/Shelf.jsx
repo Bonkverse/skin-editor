@@ -161,7 +161,7 @@ export default memo(function Shelf({
 
       <p className="be-panel-note">
         {embedded ? (
-          "Tap a shape to add it. Drag a shape on the ball to move it; its corner handle resizes and rotates. Pinch to zoom, two fingers to pan."
+          "Tap a shape to add it. Drag a shape on the ball to move it; its corners resize and the dot above rotates. Pinch to zoom, two fingers to pan."
         ) : (
           <>
             Click a shape to add it in the middle of the ball, or press <kbd>Q</kbd> to find one by name.

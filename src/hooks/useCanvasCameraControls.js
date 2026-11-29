@@ -78,12 +78,12 @@ export function useCanvasCameraControls(canvasRef, camera) {
       }
       function onUp() {
         window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp);
         canvas._isPanning = false;
         canvas.style.cursor = spaceHeldRef.current ? "grab" : "";
       }
       window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
     }
 
     // Expose so useCanvasInteraction can trigger pan on empty-drag
