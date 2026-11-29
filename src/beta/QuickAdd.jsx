@@ -1,20 +1,20 @@
 // Quick add: press Q, type part of a name, tag or number, Enter adds the
 // top match in the middle of the ball. Arrow keys pick another match.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { shapeName } from "../engine/shapes/catalog.js";
+import { displayName } from "./personal.js";
 import ShapeThumbnail from "../components/ShapeThumbnail";
 import { searchShapes } from "./shapeSearch.js";
 
 const SHOWN = 8;
 
-export default function QuickAdd({ onAdd, onClose, recent }) {
+export default function QuickAdd({ onAdd, onClose, recent, personal }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const input = useRef(null);
   const matches = useMemo(() => {
     const q = query.trim();
-    return (q ? searchShapes(q) : recent.length ? recent : searchShapes("")).slice(0, SHOWN);
-  }, [query, recent]);
+    return (q ? searchShapes(q, personal) : recent.length ? recent : searchShapes("")).slice(0, SHOWN);
+  }, [query, recent, personal]);
 
   useEffect(() => input.current?.focus(), []);
 
@@ -72,7 +72,7 @@ export default function QuickAdd({ onAdd, onClose, recent }) {
               <span className="be-thumb be-thumb--sm">
                 <ShapeThumbnail id={id} size={20} color="currentColor" />
               </span>
-              <span className="be-layer__name">{shapeName(id)}</span>
+              <span className="be-layer__name">{displayName(id, personal)}</span>
               <span className="be-muted">{id}</span>
             </li>
           ))}
