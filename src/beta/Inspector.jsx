@@ -4,6 +4,7 @@
 // in beta.css. Eyedropper, palette and layer labels come in phase 3.
 import { memo, useCallback, useRef, useState } from "react";
 import ShapeThumbnail from "../components/ShapeThumbnail";
+import { shapeName } from "../engine/shapes/catalog.js";
 import ColorPicker from "../components/ColorPicker";
 
 // Redraws only when its colour or handlers change, not on every frame of a
@@ -113,8 +114,10 @@ export default function Inspector({ shapes, baseColor, setBaseColor }) {
           <ShapeThumbnail id={s.id} size={30} color="currentColor" />
         </span>
         <div>
-          <h2 className="be-panel-title">Shape {s.id}</h2>
-          <div className="be-meta">Layer {shapes.shapes.length - index} from the top</div>
+          <h2 className="be-panel-title">{shapeName(s.id)}</h2>
+          <div className="be-meta">
+            Shape {s.id} · layer {shapes.shapes.length - index} from the top
+          </div>
         </div>
       </div>
       <Picker color={s.color} onPreview={previewColor} onCommit={commitColor} />

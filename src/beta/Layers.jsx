@@ -2,6 +2,7 @@
 // would change about each shape. Drag to reorder, groups and labels come in
 // phases 1 and 3 (RFC-0005).
 import ShapeThumbnail from "../components/ShapeThumbnail";
+import { shapeName } from "../engine/shapes/catalog.js";
 import { BONK_MAX_LAYERS } from "../engine/bonk/validate.js";
 
 export default function Layers({ shapes, report, baseColor }) {
@@ -43,7 +44,7 @@ export default function Layers({ shapes, report, baseColor }) {
                   <span className="be-thumb be-thumb--sm" style={{ color: s.color, background: baseColor }}>
                     <ShapeThumbnail id={s.id} size={20} color="currentColor" />
                   </span>
-                  <span className="be-layer__name">Shape {s.id}</span>
+                  <span className="be-layer__name" title={`Shape ${s.id}`}>{shapeName(s.id)}</span>
                   {issues.length > 0 && (
                     <span
                       className={`be-layer__issue ${issues.some((x) => x.level === "error") ? "be-layer__issue--error" : ""}`}
