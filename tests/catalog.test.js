@@ -47,7 +47,7 @@ test("search finds by name, tag and number, best match first", () => {
   assert.equal(searchShapes("Smile")[0], 14);
   assert.equal(searchShapes("14")[0], 14);
   assert.ok(searchShapes("1").includes(115));
-  assert.equal(searchShapes("skull")[0], 91, "exact name beats 'Side skull'");
+  assert.equal(searchShapes("skull")[0], 91, "exact name beats Side skull");
   const eyes = searchShapes("eye");
   for (const id of [36, 25, 32, 29, 37, 40, 31]) assert.ok(eyes.includes(id), `eye search has ${id}`);
   assert.ok(eyes.indexOf(25) < eyes.indexOf(4), "a whole word 'eye' beats 'One-eyed'");
@@ -58,7 +58,8 @@ test("search finds by name, tag and number, best match first", () => {
 });
 
 test("people's own names and tags are searched too", () => {
-  assert.equal(searchShapes("grin face")[0], 14);
+  assert.equal(searchShapes("grin face")[0], 42, "the shape named Grin");
+  assert.ok(searchShapes("grin face").includes(14), "Smile is tagged grin");
   assert.deepEqual(searchShapes("bob"), []);
   assert.deepEqual(searchShapes("bob", { names: { 13: "Bob" } }), [13]);
   assert.deepEqual(searchShapes("planet", { tags: { 88: ["planet"] } }), [88]);
