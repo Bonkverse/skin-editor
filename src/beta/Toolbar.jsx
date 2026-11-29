@@ -1,4 +1,5 @@
-// The editor's toolbar: the skin's name, undo/redo, and getting the skin out.
+// The editor's toolbar: the skin's name, whether it's saved, undo/redo, and
+// getting the skin out.
 // Wear and Publish come to the beta in phase 2 (RFC-0005); until then they
 // open the skin in the current editor, which has both.
 import { toast } from "../utils/toast";
@@ -20,7 +21,24 @@ async function copy(text, what) {
   }
 }
 
-export default function Toolbar({ shapes, bonk, skinName, report }) {
+function SaveStatus({ saved }) {
+  if (!saved) return null;
+  if (!saved.ok) {
+    return (
+      <span className="be-save be-save--failed" role="status" title="Private browsing, or storage is full or turned off. Copy the code or link to keep your work.">
+        Not saved: this browser blocks saving
+      </span>
+    );
+  }
+  const time = new Date(saved.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return (
+    <span className="be-save" role="status" title={`Saved at ${time}. Comes back when you open the beta again in this browser.`}>
+      Saved in this browser
+    </span>
+  );
+}
+
+export default function Toolbar({ shapes, bonk, skinName, report, saved }) {
   const empty = shapes.shapes.length === 0;
   const issues = report && !report.ok;
 
@@ -40,6 +58,7 @@ export default function Toolbar({ shapes, bonk, skinName, report }) {
         />
       </label>
       <span className="be-badge">Beta</span>
+      <SaveStatus saved={saved} />
 
       <span className="be-divider" aria-hidden="true"></span>
       <button className="bv-btn bv-btn--icon" type="button" aria-label="Undo (Ctrl+Z)" title="Undo · Ctrl+Z" onClick={shapes.undo}>

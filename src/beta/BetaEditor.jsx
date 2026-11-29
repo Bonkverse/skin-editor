@@ -6,7 +6,7 @@
 // What's deliberately missing until later phases: shape names and tags
 // (phase 1), separate scale/rotate handles (phase 1), Wear/Publish in the
 // beta itself (phase 2; for now they hand the skin to the current editor),
-// drafts (0.4 browser autosave, then phase 2).
+// cloud drafts and versions (phase 2; this browser autosaves, see draft.js).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadAllSvgs } from "../engine/shapes/loadAllSvgs.js";
 import { svgCache } from "../engine/shapes/svgCache.js";
@@ -22,6 +22,7 @@ import { useOverlay } from "../hooks/useOverlay";
 import { useBonkSerializer } from "../hooks/useBonkSerializer";
 import { useSkinName } from "../hooks/useSkinName";
 import EditorCanvas from "../canvas/EditorCanvas";
+import { toast } from "../utils/toast";
 
 import SiteHeader from "./SiteHeader.jsx";
 import { useAccount } from "./useAccount.js";
@@ -30,6 +31,16 @@ import Shelf from "./Shelf.jsx";
 import Inspector from "./Inspector.jsx";
 import Layers from "./Layers.jsx";
 import Toasts from "./Toasts.jsx";
+import {
+  DEFAULT_BASE,
+  DEFAULT_NAME,
+  PREVIOUS_KEY,
+  clearDraft,
+  isEmptyDraft,
+  readDraft,
+  sameSkin,
+  writeDraft,
+} from "./draft.js";
 
 const HINTS_KEY = "bv-editor-hints";
 
@@ -45,7 +56,7 @@ export default function BetaEditor() {
   const camera = useCamera();
   const overlay = useOverlay();
   const skinName = useSkinName();
-  const [baseColor, setBaseColor] = useState("#448aff"); // bonk.io's default
+  const [baseColor, setBaseColor] = useState(DEFAULT_BASE);
   const bonk = useBonkSerializer(shapes, baseColor, setBaseColor);
 
   const [svgsReady, setSvgsReady] = useState(false);
@@ -68,27 +79,93 @@ export default function BetaEditor() {
     if (el) camera.setCamera(fitCamera(el.clientWidth, el.clientHeight));
   }
 
-  // Fit once the canvas has a size, and open ?skin= codes (as the current
-  // editor does, so Bonkverse's "Open in editor" links work here too).
+  // What was saved in this browser comes back when the page opens.
+  // A ?skin= link (Bonkverse's "Open in editor") opens that skin instead; if
+  // it replaces different work, that work is kept as the previous draft and
+  // can be restored. `loaded` holds autosave off until this has run.
+  const [loaded, setLoaded] = useState(false);
+  const [previous, setPrevious] = useState(null); // { name, baseColor, shapes } | null
+
+  function show(draft) {
+    skinName.setName(draft.name);
+    setBaseColor(draft.baseColor);
+    shapes.replaceShapes(draft.shapes); // a fresh undo history for each skin opened
+    clearRasterCache();
+    warmRasterCache(draft.shapes, svgCache);
+  }
+
   useEffect(() => {
     if (!svgsReady) return;
+    const saved = readDraft();
     const code = new URLSearchParams(location.search).get("skin");
+    let opened = null;
     if (code) {
       try {
-        const { baseColor: bc, shapes: loaded } = skinToEditor(decodeSkinCode(code));
-        setBaseColor(bc);
-        shapes.commitShapes(loaded);
-        shapes.clearSelection();
-        clearRasterCache();
-        warmRasterCache(loaded, svgCache);
+        const { baseColor: bc, shapes: fromLink } = skinToEditor(decodeSkinCode(code));
+        opened = { name: DEFAULT_NAME, baseColor: bc, shapes: fromLink };
       } catch (err) {
         console.error("Couldn't open the skin in the link", err);
+        toast("Couldn't open the skin in that link", { type: "error", duration: 3500 });
       }
+      // Drop ?skin= so a refresh shows the autosave, not the link again.
+      history.replaceState(null, "", location.pathname + location.hash);
     }
+    if (opened) {
+      if (!isEmptyDraft(saved) && !sameSkin(saved, opened)) writeDraft(saved, PREVIOUS_KEY);
+      show(opened);
+    } else if (saved) {
+      show(saved);
+    }
+    // A kept draft waits until it's restored or discarded.
+    const kept = readDraft(PREVIOUS_KEY);
+    if (!isEmptyDraft(kept)) setPrevious(kept);
+    setLoaded(true);
     requestAnimationFrame(fit);
     // Runs once, when the shapes have loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [svgsReady]);
+
+  // Autosave: a moment after the last change, and when the tab is hidden.
+  const [saved, setSaved] = useState(null); // { ok, at } | null
+  const latest = useRef(null);
+  latest.current = { name: skinName.resolved(), baseColor, shapes: shapes.shapes };
+  useEffect(() => {
+    if (!loaded) return;
+    const t = setTimeout(() => setSaved({ ok: writeDraft(latest.current), at: Date.now() }), 400);
+    return () => clearTimeout(t);
+  }, [loaded, shapes.shapes, baseColor, skinName.name]);
+  useEffect(() => {
+    if (!loaded) return;
+    const flush = () => {
+      if (document.visibilityState === "hidden") writeDraft(latest.current);
+    };
+    document.addEventListener("visibilitychange", flush);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", flush);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [loaded]);
+
+  // Swap the current skin and the previous draft.
+  function restorePrevious() {
+    if (!previous) return;
+    const current = latest.current;
+    show(previous);
+    if (isEmptyDraft(current)) {
+      clearDraft(PREVIOUS_KEY);
+      setPrevious(null);
+    } else {
+      writeDraft(current, PREVIOUS_KEY);
+      setPrevious(current);
+    }
+    requestAnimationFrame(fit);
+  }
+
+  function dismissPrevious() {
+    clearDraft(PREVIOUS_KEY);
+    setPrevious(null);
+  }
 
   // Rasterise each shape/colour the canvas needs.
   const rasterKey = shapes.shapes.map((s) => `${s.id}-${s.color}`).join(",");
@@ -136,7 +213,21 @@ export default function BetaEditor() {
   return (
     <div className="be-app">
       <SiteHeader me={me} />
-      <Toolbar shapes={shapes} bonk={bonk} skinName={skinName} report={report} />
+      <Toolbar shapes={shapes} bonk={bonk} skinName={skinName} report={report} saved={saved} />
+      {previous && (
+        <div className="be-notice" role="status">
+          <span>
+            Your other skin, <strong>{previous.name}</strong> ({previous.shapes.length} shape
+            {previous.shapes.length === 1 ? "" : "s"}), is kept in this browser from before you opened a link.
+          </span>
+          <button className="bv-btn be-btn--sm" type="button" onClick={restorePrevious}>
+            Go back to it
+          </button>
+          <button className="be-link-btn" type="button" onClick={dismissPrevious}>
+            Discard it
+          </button>
+        </div>
+      )}
 
       <div className="be-work">
         <Shelf open={shelfOpen} setOpen={setShelfOpen} ready={svgsReady} onAdd={addShape} />

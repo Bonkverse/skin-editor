@@ -148,6 +148,27 @@ kbd {
   font-weight: 600;
 }
 
+.be-save {
+  color: var(--bv-muted);
+  font-size: var(--bv-text-sm);
+}
+.be-save--failed {
+  color: var(--bv-danger);
+}
+
+/* "Opened the skin from the link; your earlier skin is kept." */
+.be-notice {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bv-space-3);
+  padding: var(--bv-space-2) var(--bv-space-4);
+  border-bottom: 1px solid var(--bv-divider);
+  background: var(--bv-selected);
+  font-size: var(--bv-text-sm);
+}
+
 .be-divider {
   width: 1px;
   height: 24px;
