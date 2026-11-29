@@ -38,6 +38,9 @@ import QuickAdd from "./QuickAdd.jsx";
 import { readRecent, pushRecent, readSet, writeSet } from "./shelfPrefs.js";
 import { readPersonal, writePersonal } from "./personal.js";
 import { useMediaQuery } from "./useMediaQuery.js";
+import { panelInsets, readLayout, togglePanels, writeLayout } from "./layoutPrefs.js";
+import ViewMenu from "./ViewMenu.jsx";
+import Icon from "./Icon.jsx";
 import {
   DEFAULT_BASE,
   DEFAULT_NAME,
@@ -52,10 +55,14 @@ import {
 const HINTS_KEY = "bv-editor-hints";
 const NEW_SHAPE_SIZE = 0.25; // a new shape's longer side, as a share of the ball's width
 
-/** The camera that fits the whole ball in a w × h canvas with some room. */
-function fitCamera(w, h) {
-  const zoom = Math.max((Math.min(w, h) * 0.44) / BALL_RADIUS_PX, 0.05);
-  return { x: 0, y: 0, zoom };
+/**
+ * The camera that fits the whole ball in a w × h canvas with some room,
+ * centred in the space between floating panels (insets in screen px).
+ */
+function fitCamera(w, h, insets = { left: 0, right: 0 }) {
+  const free = Math.max(w - insets.left - insets.right, 120);
+  const zoom = Math.max((Math.min(free, h) * 0.44) / BALL_RADIUS_PX, 0.05);
+  return { x: (insets.left - insets.right) / 2, y: 0, zoom };
 }
 
 export default function BetaEditor() {
@@ -76,7 +83,18 @@ export default function BetaEditor() {
   const [baseColor, setBaseColor] = useState(DEFAULT_BASE);
 
   const [svgsReady, setSvgsReady] = useState(false);
-  const [shelfOpen, setShelfOpen] = useState(true);
+  // Panels: floating over the canvas (default) or beside it; each can be
+  // hidden (layoutPrefs.js).
+  const [prefs, setPrefsState] = useState(readLayout);
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+  const setPrefs = useCallback((next) => {
+    setPrefsState(next);
+    writeLayout(next);
+  }, []);
+  const shelfOpen = prefs.shapes;
+  const setShelfOpen = useCallback((v) => setPrefs({ ...prefsRef.current, shapes: v }), [setPrefs]);
+  const setSideOpen = (v) => setPrefs({ ...prefsRef.current, side: v });
   const [hints, setHints] = useState(() => {
     try {
       return localStorage.getItem(HINTS_KEY) !== "off";
@@ -94,7 +112,7 @@ export default function BetaEditor() {
 
   function fit() {
     const el = stageRef.current;
-    if (el) camera.setCamera(fitCamera(el.clientWidth, el.clientHeight));
+    if (el) camera.setCamera(fitCamera(el.clientWidth, el.clientHeight, phone ? undefined : panelInsets(prefsRef.current)));
   }
 
   // What was saved in this browser comes back when the page opens.
@@ -251,16 +269,18 @@ export default function BetaEditor() {
   // Q opens quick add, unless someone is typing.
   useEffect(() => {
     function onKey(e) {
-      if (e.key !== "q" && e.key !== "Q") return;
+      if (e.key !== "q" && e.key !== "Q" && e.key !== "\\") return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const t = document.activeElement;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       e.preventDefault();
-      setQuickAdd(true);
+      // \ hides or shows the panels.
+      if (e.key === "\\") setPrefs(togglePanels(prefsRef.current));
+      else setQuickAdd(true);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [setPrefs]);
 
   const count = shapes.shapes.filter((s) => !s.hidden).length; // hidden ones aren't in the skin
   // bonk.io checks run shortly after the shapes stop changing, not on every
@@ -304,6 +324,7 @@ export default function BetaEditor() {
           <button className="bv-btn be-btn--sm" type="button" onClick={fit}>
             Fit
           </button>
+          {!phone && <ViewMenu prefs={prefs} setPrefs={setPrefs} hints={hints} toggleHints={toggleHints} />}
           {overlay.overlayMode && (
             <button className="bv-btn bv-btn--primary be-btn--sm" type="button" onClick={overlay.stopEditing} title="Back to the shapes · Esc or O">
               Editing image · Done
@@ -341,20 +362,15 @@ export default function BetaEditor() {
         {!phone && hints && (
           <div className="be-hints">
             <span>
-              <kbd>Drag</kbd> a shape to move it (it snaps to the middle and to other shapes; hold <kbd>Alt</kbd> not to) ·{" "}
-              <kbd>corners</kbd> resize · the <kbd>dot above</kbd> rotates (<kbd>Shift</kbd>: 15° steps) · drag empty space to box-select ·{" "}
-              <kbd>Space</kbd>+drag pans · scroll zooms · drop an image to trace over it
+              <kbd>Drag</kbd> moves (<kbd>Alt</kbd>: no snapping) · <kbd>corners</kbd> resize · <kbd>dot</kbd> rotates (<kbd>Shift</kbd>: 15°) ·{" "}
+              <kbd>Space</kbd>+drag pans · <kbd>Q</kbd> adds a shape · <kbd>\</kbd> hides panels · drop an image to trace
             </span>
             <button className="be-link-btn" type="button" onClick={toggleHints}>
               Hide hints
             </button>
           </div>
         )}
-        {!phone && !hints && (
-          <button className="be-link-btn be-hints-show" type="button" onClick={toggleHints}>
-            Show hints
-          </button>
-        )}
+
       </main>
   );
 
@@ -400,7 +416,16 @@ export default function BetaEditor() {
           />
         </div>
       ) : (
-        <div className="be-work">
+        <div
+          className={[
+            "be-work",
+            prefs.layout === "floating" && "be-work--floating",
+            prefs.shapes ? "be-work--shelf" : "be-work--shelf-closed",
+            prefs.side ? "be-work--side" : "be-work--side-closed",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        >
           <Shelf
             open={shelfOpen}
             setOpen={setShelfOpen}
@@ -413,10 +438,27 @@ export default function BetaEditor() {
             updatePersonal={updatePersonal}
           />
           {stage}
-          <aside className="be-side" aria-label="Selected shape and layers">
-            <Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} image={overlay} />
-            <Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} image={overlay} />
-          </aside>
+          {prefs.side ? (
+            <aside className="be-side" aria-label="Selected shape and layers">
+              <button
+                className="bv-btn bv-btn--icon bv-btn--ghost be-side__hide"
+                type="button"
+                aria-label="Hide this panel"
+                title="Hide this panel (\ hides all panels)"
+                onClick={() => setSideOpen(false)}
+              >
+                <Icon name="panelRight" />
+              </button>
+              <Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} image={overlay} />
+              <Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} image={overlay} />
+            </aside>
+          ) : (
+            <div className="be-side be-side--closed">
+              <button className="bv-btn bv-btn--icon" type="button" aria-label="Show the shape and layers panel" title="Show the shape and layers panel" onClick={() => setSideOpen(true)}>
+                <Icon name="panelRight" />
+              </button>
+            </div>
+          )}
         </div>
       )}
 

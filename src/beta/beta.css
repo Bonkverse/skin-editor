@@ -1244,3 +1244,119 @@ kbd {
   width: 36px;
   height: 36px;
 }
+
+/* ── Floating panels (default desktop layout) ─────────────────────────────
+   The canvas fills the work area and the panels float over it as cards,
+   like the current editor's spacious look. Widths match layoutPrefs.js
+   (SHELF_W 272, SIDE_W 316, GAP 12). */
+.be-work {
+  position: relative;
+}
+.be-side--closed {
+  width: auto;
+  padding: var(--bv-space-2);
+}
+.be-side__hide {
+  display: none;
+}
+.be-work--floating .be-side__hide {
+  position: absolute;
+  top: var(--bv-space-2);
+  right: var(--bv-space-2);
+  z-index: 1;
+  display: inline-flex;
+}
+.be-work--floating .be-side .be-inspector > :first-child {
+  padding-right: 40px; /* room for the hide button */
+}
+.be-work--floating .be-shelf,
+.be-work--floating .be-side {
+  position: absolute;
+  top: 12px;
+  z-index: 3;
+  max-height: calc(100% - 24px);
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius);
+  box-shadow: var(--bv-card-shadow);
+}
+.be-work--floating .be-shelf {
+  bottom: 12px;
+  left: 12px;
+}
+.be-work--floating .be-side {
+  right: 12px;
+}
+.be-work--floating .be-shelf--closed,
+.be-work--floating .be-side--closed {
+  bottom: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.be-work--floating .be-stage__tools {
+  left: calc(12px + 36px + 12px);
+}
+.be-work--floating.be-work--shelf .be-stage__tools {
+  left: calc(272px + 24px);
+}
+.be-work--floating .be-count {
+  right: calc(12px + 36px + 12px);
+}
+.be-work--floating.be-work--side .be-count {
+  right: calc(316px + 24px);
+}
+.be-work--floating .be-hints {
+  position: absolute;
+  bottom: 12px;
+  left: 72px;
+  right: 72px;
+  z-index: 2;
+  margin: 0 auto;
+  width: fit-content;
+  max-width: calc(100% - 144px);
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius);
+  box-shadow: var(--bv-card-shadow);
+  font-size: var(--bv-text-xs);
+}
+.be-work--floating.be-work--shelf .be-hints {
+  left: calc(272px + 24px);
+}
+.be-work--floating.be-work--side .be-hints {
+  right: calc(316px + 24px);
+}
+.be-work--floating.be-work--shelf .be-hints,
+.be-work--floating.be-work--side .be-hints {
+  max-width: none;
+}
+
+/* View menu */
+.be-view__menu {
+  position: absolute;
+  top: calc(100% + var(--bv-space-1));
+  left: 0;
+  z-index: 50;
+  min-width: 240px;
+}
+.be-view__item {
+  display: flex;
+  align-items: center;
+  gap: var(--bv-space-2);
+  width: 100%;
+}
+.be-view__check {
+  width: 1em;
+  color: var(--bv-link);
+}
+.be-view__kbd {
+  margin-left: auto;
+  color: var(--bv-muted);
+}
+.be-view__label {
+  padding: var(--bv-space-2) var(--bv-space-3) var(--bv-space-1);
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}

@@ -36,6 +36,12 @@ const PATHS = {
       <path d="M9 3v18" />
     </>
   ),
+  panelRight: (
+    <>
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M15 3v18" />
+    </>
+  ),
   trash: (
     <>
       <path d="M3 6h18" />
