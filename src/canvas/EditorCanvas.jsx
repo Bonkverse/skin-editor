@@ -13,6 +13,10 @@ import { useCanvasCameraControls } from "../hooks/useCanvasCameraControls";
 export default function EditorCanvas({ shapes, camera, overlay, baseColor, canvasBg, onActivateOverlay, fill = false, handles = "combined" }) {
   const canvasRef = useRef(null);
   useEffect(() => setHandleMode(handles), [handles]);
+  // The renderer reads whether the image is being edited from the canvas.
+  useEffect(() => {
+    if (canvasRef.current) canvasRef.current._overlayMode = overlay.overlayMode;
+  }, [overlay.overlayMode]);
 
   useCanvasRenderer(canvasRef, shapes, camera, baseColor, overlay);
   useCanvasInteraction(canvasRef, shapes, camera, overlay);
@@ -24,6 +28,8 @@ export default function EditorCanvas({ shapes, camera, overlay, baseColor, canva
     e.preventDefault();
     const file = e.dataTransfer.files[0];
     if (!file || !file.type.startsWith("image/")) return;
+    // The beta's reference image takes the file (and keeps it in the browser).
+    if (overlay.addFile) { overlay.addFile(file); return; }
     const src = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
