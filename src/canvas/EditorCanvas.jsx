@@ -35,7 +35,7 @@ export default function EditorCanvas({ shapes, camera, overlay, baseColor, canva
     <canvas
       ref={canvasRef}
       className="editor-canvas"
-      style={{ width: fill ? "100%" : "100vw", height: fill ? "100%" : "100vh", display: "block", cursor: "default", background: canvasBg }}
+      style={{ width: fill ? "100%" : "100vw", height: fill ? "100%" : "100vh", display: "block", cursor: "default", background: canvasBg, touchAction: "none" }}
       onDragOver={onDragOver}
       onDrop={onDrop}
     />

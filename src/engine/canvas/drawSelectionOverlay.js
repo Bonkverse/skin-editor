@@ -1,6 +1,13 @@
 // src/canvas/drawSelectionOverlay.js
 
 const HANDLE_RADIUS = 7;
+
+// How much bigger than the drawn handle its hit area is. A fingertip needs
+// about 3× (≈42 px across); useCanvasInteraction sets this per pointer.
+let handleHitScale = 1;
+export function setHandleHitScale(scale) {
+  handleHitScale = scale;
+}
 const BOX_STROKE = 1.5;
 const BOX_COLOR = "#00ffcc";
 const HANDLE_FILL = "#00ffcc";
@@ -158,7 +165,7 @@ export function isOnHandle(wx, wy, shape, svgCache, zoom) {
     x: shape.x + hw * cos - (-hh) * sin,
     y: shape.y + hw * sin + (-hh) * cos,
   };
-  const hr = HANDLE_RADIUS / zoom;
+  const hr = (HANDLE_RADIUS * handleHitScale) / zoom;
   return Math.hypot(wx - handle.x, wy - handle.y) <= hr;
 }
 
@@ -205,7 +212,7 @@ export function getMultiSelectBounds(shapes, selectedIndices, svgCache, zoom) {
 
 export function isOnMultiHandle(wx, wy, bounds, zoom) {
   if (!bounds) return false;
-  const hr = HANDLE_RADIUS / zoom;
+  const hr = (HANDLE_RADIUS * handleHitScale) / zoom;
   return Math.hypot(wx - bounds.maxX, wy - bounds.minY) <= hr;
 }
 

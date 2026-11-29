@@ -710,8 +710,7 @@ kbd {
   background: var(--skin, none) center / cover no-repeat;
 }
 
-/* Narrow windows: the shelf folds away first. Phones get their own layout
-   in phase 4. */
+/* Between phone and desktop: slimmer side panels. */
 @media (max-width: 960px) {
   .be-shelf:not(.be-shelf--closed) {
     width: 208px;
@@ -719,4 +718,166 @@ kbd {
   .be-side {
     width: 260px;
   }
+}
+
+/* ── Phones (≤ 720 px): canvas on top, tools in a bottom sheet ────────────
+   BetaEditor switches layout with the same media query. */
+
+.be-work--phone {
+  flex-direction: column;
+}
+
+.be-app--phone .be-stage {
+  flex: 1;
+  min-height: 0;
+}
+
+.be-app--phone .be-stage__tools,
+.be-app--phone .be-count {
+  top: var(--bv-space-2);
+}
+.be-app--phone .be-stage__tools {
+  left: var(--bv-space-2);
+}
+.be-app--phone .be-count {
+  right: var(--bv-space-2);
+  min-height: 36px;
+}
+
+/* Phones zoom the page when an input under 16 px gets focus. */
+.be-app--phone input,
+.be-app--phone select {
+  font-size: 16px;
+}
+
+/* Fingers: at least 44 px targets. */
+.be-app--phone .bv-btn,
+.be-app--phone .bv-btn--icon,
+.be-app--phone .be-layer {
+  min-height: 44px;
+}
+.be-app--phone .bv-btn--icon {
+  width: 44px;
+}
+.be-app--phone button {
+  touch-action: manipulation; /* no double-tap zoom delay */
+}
+
+.be-toolbar--compact {
+  gap: var(--bv-space-1);
+  min-height: 0;
+  padding: var(--bv-space-1) var(--bv-space-2);
+}
+.be-toolbar--compact .be-name {
+  flex: 1;
+  min-width: 0;
+}
+.be-toolbar--compact .be-name__input {
+  width: 100%;
+  font-size: var(--bv-text-md);
+}
+.be-toolbar__status {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bv-space-2);
+  padding: 0 var(--bv-space-2) var(--bv-space-1);
+}
+.be-toolbar__status .be-save,
+.be-toolbar__status .be-warn {
+  font-size: var(--bv-text-xs);
+}
+
+.be-more {
+  position: relative;
+}
+.be-more__menu {
+  position: absolute;
+  top: calc(100% + var(--bv-space-1));
+  right: 0;
+  z-index: 50;
+  min-width: 260px;
+}
+
+.be-app--phone .be-notice {
+  padding: var(--bv-space-2);
+  font-size: var(--bv-text-xs);
+}
+
+.be-sheet {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  height: 44vh;
+  height: 44dvh;
+  border-top: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius) var(--bv-radius) 0 0;
+  background: var(--bv-card);
+  box-shadow: var(--bv-shadow);
+}
+.be-sheet--closed {
+  height: auto;
+}
+
+.be-sheet__tabs {
+  display: flex;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--bv-divider);
+}
+.be-sheet__tab {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bv-space-1);
+  min-height: 48px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--bv-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.be-sheet__tab[aria-selected="true"] {
+  border-bottom-color: var(--bv-link);
+  color: var(--bv-heading);
+}
+.be-sheet--closed .be-sheet__tab[aria-selected="true"] {
+  border-bottom-color: transparent;
+}
+.be-sheet__badge {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--bv-radius-pill);
+  background: var(--bv-selected);
+  color: var(--bv-text);
+  font-size: var(--bv-text-xs);
+}
+
+.be-sheet__panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Panels inside the sheet: full width, no side borders. */
+.be-sheet .be-shelf,
+.be-sheet .be-inspector,
+.be-sheet .be-layers {
+  width: auto;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+.be-shelf--embedded .be-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+}
+.be-shelf--embedded .be-tile {
+  height: 64px;
+}
+.be-sheet .cpx-area {
+  height: 140px;
 }
