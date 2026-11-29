@@ -569,6 +569,13 @@ kbd {
   align-items: center;
   gap: var(--bv-space-3);
 }
+.be-inspector__title {
+  flex: 1;
+  min-width: 0;
+}
+.be-inspector__deselect {
+  align-self: flex-start;
+}
 
 .be-thumb {
   display: grid;

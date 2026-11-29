@@ -1,7 +1,7 @@
 // src/hooks/useCanvasRenderer.js
 import { useEffect, useRef } from "react";
 import { drawShape } from "../engine/canvas/drawShape";
-import { drawSelectionOverlay, drawMultiSelectionOverlay, drawRubberBand, drawGuides } from "../engine/canvas/drawSelectionOverlay";
+import { drawSelectionOverlay, drawMultiSelectionOverlay, drawRubberBand, drawGuides, getHandleMode } from "../engine/canvas/drawSelectionOverlay";
 import { svgCache } from "../engine/shapes/svgCache";
 import { BALL_RADIUS_PX } from "../engine/bonk/constants";
 
@@ -73,16 +73,36 @@ export function useCanvasRenderer(canvasRef, shapes, camera, baseColor, overlay)
       ctx.fillStyle = bc; ctx.fill();
       ctx.strokeStyle = "#333"; ctx.lineWidth = 3 / cam.zoom; ctx.stroke();
 
-      // ── Non-selected shapes — clipped ─────────────────────────
-      ctx.save();
-      ctx.beginPath(); ctx.arc(0, 0, BALL_RADIUS_PX, 0, Math.PI * 2); ctx.clip();
-      for (let i = 0; i < allShapes.length; i++) {
-        if (!selected.has(i)) drawShape(ctx, allShapes[i], svgCache);
-      }
-      ctx.restore();
+      if (getHandleMode() === "separate") {
+        // Beta: every shape at its real depth, so moving a selected shape
+        // backward shows it going under the others. The part of a selected
+        // shape outside the ball is drawn faintly, to show it hangs over.
+        ctx.save();
+        ctx.beginPath(); ctx.arc(0, 0, BALL_RADIUS_PX, 0, Math.PI * 2); ctx.clip();
+        for (let i = 0; i < allShapes.length; i++) drawShape(ctx, allShapes[i], svgCache);
+        ctx.restore();
+        if (selected.size > 0) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(-1e6, -1e6, 2e6, 2e6);
+          ctx.arc(0, 0, BALL_RADIUS_PX, 0, Math.PI * 2);
+          ctx.clip("evenodd"); // everything except the ball
+          ctx.globalAlpha = 0.35;
+          for (const i of selected) drawShape(ctx, allShapes[i], svgCache);
+          ctx.restore();
+        }
+      } else {
+        // ── Non-selected shapes — clipped ─────────────────────────
+        ctx.save();
+        ctx.beginPath(); ctx.arc(0, 0, BALL_RADIUS_PX, 0, Math.PI * 2); ctx.clip();
+        for (let i = 0; i < allShapes.length; i++) {
+          if (!selected.has(i)) drawShape(ctx, allShapes[i], svgCache);
+        }
+        ctx.restore();
 
-      // ── Selected shapes — unclipped ───────────────────────────
-      for (const i of selected) drawShape(ctx, allShapes[i], svgCache);
+        // ── Selected shapes — unclipped ───────────────────────────
+        for (const i of selected) drawShape(ctx, allShapes[i], svgCache);
+      }
 
       // ── Rubber-band hover highlights ──────────────────────────
       // Draw a teal tint over shapes whose CENTER is inside the drag rect.

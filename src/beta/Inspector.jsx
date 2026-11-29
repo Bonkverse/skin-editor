@@ -72,8 +72,8 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
 
   if (sel.length === 0) {
     return (
-      <section className="be-inspector" aria-label="Ball">
-        <h2 className="be-panel-title">Ball</h2>
+      <section className="be-inspector" aria-label="Background">
+        <h2 className="be-panel-title">Background</h2>
         <Picker key="base" color={baseColor} onPreview={setBaseColor} onCommit={setBaseColor} />
         <p className="be-panel-note">Select a shape on the ball or in Layers to edit it.</p>
       </section>
@@ -84,7 +84,12 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
     const first = shapes.shapes[sel[0]];
     return (
       <section className="be-inspector" aria-label="Selected shapes">
-        <h2 className="be-panel-title">{sel.length} shapes selected</h2>
+        <div className="be-panel-head">
+          <h2 className="be-panel-title">{sel.length} shapes selected</h2>
+          <button className="be-link-btn" type="button" title="Deselect · Esc" onClick={shapes.clearSelection}>
+            Deselect
+          </button>
+        </div>
         <Picker key={`sel-${selKey}`} color={first.color} onPreview={previewColor} onCommit={commitColor} />
         <div className="be-row">
           <button className="bv-btn be-btn--sm" type="button" onClick={() => shapes.updateSelectedShapes({ flipX: !first.flipX })}>
@@ -122,12 +127,15 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
         <span className="be-thumb" style={{ color: s.color, background: baseColor }}>
           <ShapeThumbnail id={s.id} size={30} color="currentColor" />
         </span>
-        <div>
+        <div className="be-inspector__title">
           <h2 className="be-panel-title">{displayName(s.id, personal)}</h2>
           <div className="be-meta">
             {personal.names[s.id] ? `${shapeName(s.id)} · ` : ""}Shape {s.id} · layer {shapes.shapes.length - index} from the top
           </div>
         </div>
+        <button className="be-link-btn be-inspector__deselect" type="button" title="Deselect · Esc" onClick={shapes.clearSelection}>
+          Deselect
+        </button>
       </div>
       <Picker color={s.color} onPreview={previewColor} onCommit={commitColor} />
       <div className="be-fields">
