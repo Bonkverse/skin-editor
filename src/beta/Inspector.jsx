@@ -7,6 +7,7 @@ import ShapeThumbnail from "../components/ShapeThumbnail";
 import { shapeName } from "../engine/shapes/catalog.js";
 import { displayName } from "./personal.js";
 import { ShapeNotes } from "./Mine.jsx";
+import { toBack, toFront } from "../engine/layers.js";
 import ColorPicker from "../components/ColorPicker";
 
 // Redraws only when its colour or handlers change, not on every frame of a
@@ -92,6 +93,12 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
           <button className="bv-btn be-btn--sm" type="button" onClick={() => shapes.updateSelectedShapes({ flipY: !first.flipY })}>
             Flip V
           </button>
+          <button className="bv-btn be-btn--sm" type="button" onClick={() => shapes.applyOrder(toFront(shapes.shapes, sel))}>
+            To front
+          </button>
+          <button className="bv-btn be-btn--sm" type="button" onClick={() => shapes.applyOrder(toBack(shapes.shapes, sel))}>
+            To back
+          </button>
           <button className="bv-btn be-btn--sm bv-btn--danger-outline" type="button" onClick={shapes.deleteSelected}>
             <Icon name="trash" size={16} /> Delete
           </button>
@@ -137,12 +144,22 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
         <button className="bv-btn be-btn--sm" type="button" aria-pressed={s.flipY} onClick={() => shapes.updateShape(index, { flipY: !s.flipY })}>
           Flip V
         </button>
+      </div>
+      <div className="be-row" role="group" aria-label="Layer order">
+        <button className="bv-btn be-btn--sm" type="button" disabled={top} onClick={() => shapes.applyOrder(toFront(shapes.shapes, [index]))}>
+          To front
+        </button>
         <button className="bv-btn be-btn--sm" type="button" disabled={top} onClick={() => shapes.moveShapeUp(index)}>
           Forward
         </button>
         <button className="bv-btn be-btn--sm" type="button" disabled={bottom} onClick={() => shapes.moveShapeDown(index)}>
           Backward
         </button>
+        <button className="bv-btn be-btn--sm" type="button" disabled={bottom} onClick={() => shapes.applyOrder(toBack(shapes.shapes, [index]))}>
+          To back
+        </button>
+      </div>
+      <div className="be-row">
         <button className="bv-btn be-btn--sm bv-btn--danger-outline" type="button" onClick={() => shapes.deleteShape(index)}>
           <Icon name="trash" size={16} /> Delete
         </button>

@@ -226,6 +226,13 @@ export function useShapesEditor() {
     _setSelected((sel) => sel.filter((i) => i < step.present.length));
   }
 
+  // Apply a reorder from engine/layers.js ({ shapes, selected }) as one undo step.
+  function applyOrder({ shapes: next, selected }) {
+    if (next === shapes) return;
+    commitShapes(next);
+    _setSelected(selected);
+  }
+
   function moveShapeUp(index) {
     if (index >= shapes.length - 1) return;
     setIsReordering(true);
@@ -267,7 +274,7 @@ export function useShapesEditor() {
     deleteShape, deleteSelected,
     moveShapeUp, moveShapeDown,
     undo, redo,
-    commitShapes, setShapes, replaceShapes, changeShapes,
+    commitShapes, setShapes, replaceShapes, changeShapes, applyOrder,
     getShapeMarkup,
   };
 }

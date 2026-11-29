@@ -91,16 +91,22 @@ function MoreMenu({ items }) {
   );
 }
 
-export default function Toolbar({ shapes, bonk, skinName, report, saved, compact = false }) {
-  const empty = shapes.shapes.length === 0;
+export default function Toolbar({ shapes, buildCode, skinName, report, saved, compact = false }) {
+  const empty = shapes.shapes.every((s) => s.hidden); // nothing would go into the skin
   const issues = report && !report.ok;
+  const hidden = shapes.shapes.filter((s) => s.hidden).length;
+  const hiddenNote = hidden > 0 && (
+    <span className="be-meta" role="status" title="Hidden shapes stay in the editor; show them to put them back in the skin.">
+      {hidden} hidden shape{hidden > 1 ? "s" : ""} won't be in the skin
+    </span>
+  );
 
   function openInCurrentEditor() {
-    window.open(currentEditorUrl(bonk.buildSkinCode()), "_blank", "noopener");
+    window.open(currentEditorUrl(buildCode()), "_blank", "noopener");
   }
 
-  const copyCode = () => copy(decodeURIComponent(bonk.buildSkinCode()), "Skin code");
-  const copyLink = () => copy(`https://editor.bonkverse.io/?skin=${bonk.buildSkinCode()}`, "Link");
+  const copyCode = () => copy(decodeURIComponent(buildCode()), "Skin code");
+  const copyLink = () => copy(`https://editor.bonkverse.io/?skin=${buildCode()}`, "Link");
 
   if (compact) {
     return (
@@ -132,6 +138,7 @@ export default function Toolbar({ shapes, bonk, skinName, report, saved, compact
           <span className="be-badge">Beta</span>
           <SaveStatus saved={saved} />
           {issues && <span className="be-warn">Some shapes will change in bonk.io</span>}
+          {hiddenNote}
         </div>
       </div>
     );
@@ -160,6 +167,7 @@ export default function Toolbar({ shapes, bonk, skinName, report, saved, compact
       </button>
 
       <div className="be-toolbar__end">
+        {hiddenNote}
         {issues && (
           <span className="be-warn" role="status">
             Some shapes will change in bonk.io (see Layers)
