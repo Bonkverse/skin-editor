@@ -10,7 +10,9 @@ const ALL = Array.from({ length: TOTAL_BONK_SHAPES }, (_, i) => i + 1);
 
 // memo: the shelf draws 115 SVGs; without it every frame of a drag on the
 // canvas redraws them all.
-export default memo(function Shelf({ open, setOpen, ready, onAdd }) {
+// embedded: inside the phone sheet, which has its own tabs (no title or
+// hide button).
+export default memo(function Shelf({ open, setOpen, ready, onAdd, embedded = false }) {
   const [query, setQuery] = useState("");
   const found = useMemo(() => {
     const q = query.trim();
@@ -28,13 +30,15 @@ export default memo(function Shelf({ open, setOpen, ready, onAdd }) {
   }
 
   return (
-    <aside className="be-shelf" aria-label="Shapes">
+    <aside className={`be-shelf ${embedded ? "be-shelf--embedded" : ""}`} aria-label="Shapes">
+      {!embedded && (
       <div className="be-panel-head">
         <h2 className="be-panel-title">Shapes</h2>
         <button className="bv-btn bv-btn--icon bv-btn--ghost" type="button" aria-label="Hide shapes" title="Hide shapes" onClick={() => setOpen(false)}>
           <Icon name="panelLeft" />
         </button>
       </div>
+      )}
       <label>
         <span className="bv-visually-hidden">Find a shape by number</span>
         <input
@@ -58,7 +62,11 @@ export default memo(function Shelf({ open, setOpen, ready, onAdd }) {
             </button>
           ))}
       </div>
-      <p className="be-panel-note">Click a shape to add it in the middle of the ball.</p>
+      <p className="be-panel-note">
+        {embedded
+          ? "Tap a shape to add it. Drag a shape on the ball to move it; its corner handle resizes and rotates. Pinch to zoom, two fingers to pan."
+          : "Click a shape to add it in the middle of the ball."}
+      </p>
     </aside>
   );
 });

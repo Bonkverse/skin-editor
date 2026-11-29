@@ -31,6 +31,8 @@ import Shelf from "./Shelf.jsx";
 import Inspector from "./Inspector.jsx";
 import Layers from "./Layers.jsx";
 import Toasts from "./Toasts.jsx";
+import PhoneSheet from "./PhoneSheet.jsx";
+import { useMediaQuery } from "./useMediaQuery.js";
 import {
   DEFAULT_BASE,
   DEFAULT_NAME,
@@ -69,6 +71,8 @@ export default function BetaEditor() {
     }
   });
   const stageRef = useRef(null);
+  // Phones (and narrow windows) get the bottom-sheet layout.
+  const phone = useMediaQuery("(max-width: 720px)");
 
   useEffect(() => {
     loadAllSvgs().then(() => setSvgsReady(true));
@@ -147,6 +151,13 @@ export default function BetaEditor() {
     };
   }, [loaded]);
 
+  // Switching between the phone and desktop layouts resizes the canvas.
+  useEffect(() => {
+    if (loaded) requestAnimationFrame(fit);
+    // fit reads the stage's size at the time; only the layout matters here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phone]);
+
   // Swap the current skin and the previous draft.
   function restorePrevious() {
     if (!previous) return;
@@ -210,10 +221,67 @@ export default function BetaEditor() {
   }, [shapes.shapes, svgsReady]);
   const overLimit = count > BONK_MAX_LAYERS;
 
+  // The canvas and its overlays; the same on desktop and phones.
+  const stage = (
+      <main className="be-stage" aria-label="Canvas">
+        <div className="be-stage__tools">
+          <span className="be-chip-static" aria-label="Zoom">
+            {Math.round(camera.camera.zoom * 100)}%
+          </span>
+          <button className="bv-btn be-btn--sm" type="button" onClick={fit}>
+            Fit
+          </button>
+        </div>
+        <div
+          className={`be-count ${overLimit ? "be-count--over" : ""}`}
+          role="status"
+          title={
+            overLimit
+              ? `bonk.io shows other players only your base colour when a skin has more than ${BONK_MAX_LAYERS} shapes`
+              : undefined
+          }
+        >
+          <span className="be-count__dot" aria-hidden="true"></span>
+          {phone
+            ? `${count}/${BONK_MAX_LAYERS}${overLimit ? " · base colour only" : ""}`
+            : `${count} / ${BONK_MAX_LAYERS} layers · ${overLimit ? "others see only the base colour" : "wearable"}`}
+        </div>
+
+        <div className="be-stage__canvas" ref={stageRef}>
+          {!svgsReady && <div className="be-loading">Loading shapes…</div>}
+          <EditorCanvas
+            shapes={shapes}
+            camera={camera}
+            overlay={overlay}
+            baseColor={baseColor}
+            canvasBg="transparent"
+            fill
+          />
+        </div>
+
+        {!phone && hints && (
+          <div className="be-hints">
+            <span>
+              <kbd>Drag</kbd> a shape to move it · the <kbd>corner handle</kbd> scales and rotates · drag empty space to{" "}
+              <kbd>box-select</kbd> · <kbd>Space</kbd>+drag or middle mouse pans · scroll zooms
+            </span>
+            <button className="be-link-btn" type="button" onClick={toggleHints}>
+              Hide hints
+            </button>
+          </div>
+        )}
+        {!phone && !hints && (
+          <button className="be-link-btn be-hints-show" type="button" onClick={toggleHints}>
+            Show hints
+          </button>
+        )}
+      </main>
+  );
+
   return (
-    <div className="be-app">
+    <div className={`be-app ${phone ? "be-app--phone" : ""}`}>
       <SiteHeader me={me} />
-      <Toolbar shapes={shapes} bonk={bonk} skinName={skinName} report={report} saved={saved} />
+      <Toolbar shapes={shapes} bonk={bonk} skinName={skinName} report={report} saved={saved} compact={phone} />
       {previous && (
         <div className="be-notice" role="status">
           <span>
@@ -229,66 +297,28 @@ export default function BetaEditor() {
         </div>
       )}
 
-      <div className="be-work">
-        <Shelf open={shelfOpen} setOpen={setShelfOpen} ready={svgsReady} onAdd={addShape} />
-
-        <main className="be-stage" aria-label="Canvas">
-          <div className="be-stage__tools">
-            <span className="be-chip-static" aria-label="Zoom">
-              {Math.round(camera.camera.zoom * 100)}%
-            </span>
-            <button className="bv-btn be-btn--sm" type="button" onClick={fit}>
-              Fit
-            </button>
-          </div>
-          <div
-            className={`be-count ${overLimit ? "be-count--over" : ""}`}
-            role="status"
-            title={
-              overLimit
-                ? `bonk.io shows other players only your base colour when a skin has more than ${BONK_MAX_LAYERS} shapes`
-                : undefined
+      {phone ? (
+        <div className="be-work be-work--phone">
+          {stage}
+          <PhoneSheet
+            selectedCount={shapes.selectedIndices.length}
+            shapes={
+              <Shelf open embedded ready={svgsReady} onAdd={addShape} />
             }
-          >
-            <span className="be-count__dot" aria-hidden="true"></span>
-            {count} / {BONK_MAX_LAYERS} layers · {overLimit ? "others see only the base colour" : "wearable"}
-          </div>
-
-          <div className="be-stage__canvas" ref={stageRef}>
-            {!svgsReady && <div className="be-loading">Loading shapes…</div>}
-            <EditorCanvas
-              shapes={shapes}
-              camera={camera}
-              overlay={overlay}
-              baseColor={baseColor}
-              canvasBg="transparent"
-              fill
-            />
-          </div>
-
-          {hints && (
-            <div className="be-hints">
-              <span>
-                <kbd>Drag</kbd> a shape to move it · the <kbd>corner handle</kbd> scales and rotates · drag empty space to{" "}
-                <kbd>box-select</kbd> · <kbd>Space</kbd>+drag or middle mouse pans · scroll zooms
-              </span>
-              <button className="be-link-btn" type="button" onClick={toggleHints}>
-                Hide hints
-              </button>
-            </div>
-          )}
-          {!hints && (
-            <button className="be-link-btn be-hints-show" type="button" onClick={toggleHints}>
-              Show hints
-            </button>
-          )}
-        </main>
-
-        <aside className="be-side" aria-label="Selected shape and layers">
-          <Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} />
-          <Layers shapes={shapes} report={report} baseColor={baseColor} />
-        </aside>
-      </div>
+            layers={<Layers shapes={shapes} report={report} baseColor={baseColor} />}
+            edit={<Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} />}
+          />
+        </div>
+      ) : (
+        <div className="be-work">
+          <Shelf open={shelfOpen} setOpen={setShelfOpen} ready={svgsReady} onAdd={addShape} />
+          {stage}
+          <aside className="be-side" aria-label="Selected shape and layers">
+            <Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} />
+            <Layers shapes={shapes} report={report} baseColor={baseColor} />
+          </aside>
+        </div>
+      )}
 
       <Toasts />
     </div>

@@ -11,6 +11,7 @@ import { hitTestShapes } from "../engine/canvas/hitTest";
 import {
   isOnHandle, isOnBox,
   getMultiSelectBounds, isOnMultiHandle, isInMultiBox,
+  setHandleHitScale,
 } from "../engine/canvas/drawSelectionOverlay";
 import { svgCache } from "../engine/shapes/svgCache";
 import { BALL_RADIUS_PX } from "../engine/bonk/constants";
@@ -211,8 +212,13 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       return null;
     }
 
+    // Pointer events, so mouse, pen and touch all work (RFC-0005 phones).
+    // A second finger starts a pinch/pan in useCanvasCameraControls, which
+    // sets canvas._gesture; drags here pause while it's set.
     function onMouseDown(e) {
       if (e.button !== 0) return;
+      if (canvas._gesture || (e.pointerType === "touch" && !e.isPrimary)) return;
+      setHandleHitScale(e.pointerType === "touch" ? 3 : 1);
 
       const cam = cameraRef.current;
       const allShapes = shapesRef.current;
@@ -274,6 +280,12 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       }
 
       // ── Empty space (no shift, no shape hit) ─────────────────
+      // Touch: a finger on empty space may be the first of a pinch, so the
+      // selection is only cleared if it turns out to be a tap.
+      if (e.pointerType === "touch") {
+        startRubberBand(world, false, true);
+        return;
+      }
       clearSelectionRef.current();
 
       // If space is held, camera hook handles this as a pan — skip rubber-band
@@ -289,7 +301,8 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
     // The renderer reads this to draw live teal highlights over those shapes.
     // _additive: Shift+drag is meant to add to the selection, but boxSelect
     // still replaces it (known gap; the RFC-0005 rebuild handles it).
-    function startRubberBand(worldStart, _additive) {
+    function startRubberBand(worldStart, _additive, clearOnTap = false) {
+      canvas._gestureUsed = false; // set by the camera hook if a pinch starts
       canvas._rubberBand = { x1: worldStart.x, y1: worldStart.y, x2: worldStart.x, y2: worldStart.y };
       canvas._rubberBandHits = new Set();
 
@@ -328,6 +341,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       }
 
       function onMove(ev) {
+        if (canvas._gesture) return; // two fingers down: pinch/pan, not this drag
         const w = toWorld(ev.clientX, ev.clientY);
         const rb = { x1: worldStart.x, y1: worldStart.y, x2: w.x, y2: w.y };
         canvas._rubberBand = rb;
@@ -335,18 +349,21 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       }
 
       function onUp() {
-        window.removeEventListener("mousemove", onMove);
-        window.removeEventListener("mouseup", onUp);
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
         const rb = canvas._rubberBand;
         canvas._rubberBand = null;
         canvas._rubberBandHits = new Set();
+        if (canvas._gestureUsed) return; // it was a pinch, not a box or a tap
         if (rb && (Math.abs(rb.x2 - rb.x1) > 4 || Math.abs(rb.y2 - rb.y1) > 4)) {
           boxSelectRef.current(rb.x1, rb.y1, rb.x2, rb.y2);
+        } else if (clearOnTap) {
+          clearSelectionRef.current();
         }
       }
 
-      window.addEventListener("mousemove", onMove);
-      window.addEventListener("mouseup", onUp);
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
     }
 
     // ── Multi-shape drag ───────────────────────────────────────
@@ -356,20 +373,21 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
         startPositions[idx] = { x: allShapes[idx].x, y: allShapes[idx].y };
       }
       function onMove(ev) {
+        if (canvas._gesture) return; // two fingers down: pinch/pan, not this drag
         const w = toWorld(ev.clientX, ev.clientY);
         moveSelectedRef.current(startPositions, w.x - worldStart.x, w.y - worldStart.y, { commit: false });
       }
       function onUp() {
-        window.removeEventListener("mousemove", onMove);
-        window.removeEventListener("mouseup", onUp);
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
         const finalShapes = shapesRef.current;
         moveSelectedRef.current(
           Object.fromEntries(Object.keys(startPositions).map(i => [i, { x: finalShapes[i].x, y: finalShapes[i].y }])),
           0, 0, { commit: true }
         );
       }
-      window.addEventListener("mousemove", onMove);
-      window.addEventListener("mouseup", onUp);
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
     }
 
     // ── Multi handle drag ──────────────────────────────────────
@@ -384,6 +402,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
         startStates[idx] = { scale: allShapes[idx].scale, angle: allShapes[idx].angle, x: allShapes[idx].x, y: allShapes[idx].y };
       }
       function onMove(ev) {
+        if (canvas._gesture) return; // two fingers down: pinch/pan, not this drag
         const cur = toWorld(ev.clientX, ev.clientY);
         const curVec = { x: cur.x - cx, y: cur.y - cy };
         const scaleFactor = Math.hypot(curVec.x, curVec.y) / startDist;
@@ -405,12 +424,12 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
         shapes.setShapes(next);
       }
       function onUp() {
-        window.removeEventListener("mousemove", onMove);
-        window.removeEventListener("mouseup", onUp);
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
         updateSelectedRef.current({}, { commit: true });
       }
-      window.addEventListener("mousemove", onMove);
-      window.addEventListener("mouseup", onUp);
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
     }
 
     // ── Single shape drag ──────────────────────────────────────
@@ -418,18 +437,19 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       const startX = shape.x, startY = shape.y;
       let currentX = startX, currentY = startY;
       function onMove(ev) {
+        if (canvas._gesture) return; // two fingers down: pinch/pan, not this drag
         const w = toWorld(ev.clientX, ev.clientY);
         currentX = startX + (w.x - worldStart.x);
         currentY = startY + (w.y - worldStart.y);
         updateShapeRef.current(index, { x: currentX, y: currentY }, { commit: false });
       }
       function onUp() {
-        window.removeEventListener("mousemove", onMove);
-        window.removeEventListener("mouseup", onUp);
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
         updateShapeRef.current(index, { x: currentX, y: currentY }, { commit: true });
       }
-      window.addEventListener("mousemove", onMove);
-      window.addEventListener("mouseup", onUp);
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
     }
 
     // ── Single handle drag ─────────────────────────────────────
@@ -447,6 +467,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       const startDist = Math.hypot(startVec.x, startVec.y);
       const startAngle = shape.angle, startScale = shape.scale;
       function onMove(ev) {
+        if (canvas._gesture) return; // two fingers down: pinch/pan, not this drag
         const cur = toWorld(ev.clientX, ev.clientY);
         const curVec = { x: cur.x - center.x, y: cur.y - center.y };
         const dist = Math.hypot(curVec.x, curVec.y);
@@ -457,12 +478,12 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
         }, { commit: false });
       }
       function onUp() {
-        window.removeEventListener("mousemove", onMove);
-        window.removeEventListener("mouseup", onUp);
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
         updateShapeRef.current(index, {}, { commit: true });
       }
-      window.addEventListener("mousemove", onMove);
-      window.addEventListener("mouseup", onUp);
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
     }
 
     // ── Overlay drags ──────────────────────────────────────────
@@ -470,11 +491,12 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       const ov = overlayRef.current;
       const startX = ov.x, startY = ov.y;
       function onMove(ev) {
+        if (canvas._gesture) return; // two fingers down: pinch/pan, not this drag
         const w = toWorld(ev.clientX, ev.clientY);
         setOverlayRef.current((o) => ({ ...o, x: startX + (w.x - worldStart.x), y: startY + (w.y - worldStart.y) }));
       }
-      function onUp() { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); }
-      window.addEventListener("mousemove", onMove); window.addEventListener("mouseup", onUp);
+      function onUp() { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); }
+      window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp);
     }
 
     function startOverlayHandleDrag() {
@@ -490,17 +512,18 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       const startDist = Math.hypot(startVec.x, startVec.y);
       const startAngle = ov.angle, startScale = ov.scale;
       function onMove(ev) {
+        if (canvas._gesture) return; // two fingers down: pinch/pan, not this drag
         const cur = toWorld(ev.clientX, ev.clientY);
         const curVec = { x: cur.x - ov.x, y: cur.y - ov.y };
         const dist = Math.hypot(curVec.x, curVec.y);
         const ad = Math.atan2(curVec.y, curVec.x) - Math.atan2(startVec.y, startVec.x);
         setOverlayRef.current((o) => ({ ...o, scale: Math.max(0.05, startScale * (dist / startDist)), angle: startAngle + ad }));
       }
-      function onUp() { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); }
-      window.addEventListener("mousemove", onMove); window.addEventListener("mouseup", onUp);
+      function onUp() { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); }
+      window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp);
     }
 
-    canvas.addEventListener("mousedown", onMouseDown);
-    return () => canvas.removeEventListener("mousedown", onMouseDown);
+    canvas.addEventListener("pointerdown", onMouseDown);
+    return () => canvas.removeEventListener("pointerdown", onMouseDown);
   }, []);
 }

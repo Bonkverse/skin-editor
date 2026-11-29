@@ -4,6 +4,7 @@
 //   - Scroll wheel → zoom centered on cursor
 //   - Middle mouse drag → pan
 //   - Space + left drag → pan
+//   - Two fingers (touch) → pinch to zoom and pan together
 //
 // Empty-left-drag panning is handled by useCanvasInteraction,
 // which calls canvas._startPan(e) when it hits empty space and
@@ -76,13 +77,13 @@ export function useCanvasCameraControls(canvasRef, camera) {
         }));
       }
       function onUp() {
-        window.removeEventListener("mousemove", onMove);
-        window.removeEventListener("mouseup", onUp);
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
         canvas._isPanning = false;
         canvas.style.cursor = spaceHeldRef.current ? "grab" : "";
       }
-      window.addEventListener("mousemove", onMove);
-      window.addEventListener("mouseup", onUp);
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
     }
 
     // Expose so useCanvasInteraction can trigger pan on empty-drag
@@ -120,14 +121,73 @@ export function useCanvasCameraControls(canvasRef, camera) {
       if (e.button === 1) e.preventDefault();
     }
 
+    // ── Two fingers: pinch to zoom, move to pan ───────────────────
+    // Registered in the capture phase so it runs before
+    // useCanvasInteraction's pointerdown: when the second finger lands,
+    // canvas._gesture is already set and that hook leaves it alone.
+    const touches = new Map(); // pointerId → { x, y }
+    let pinch = null; // { dist, mid, cam } at the start of the pinch
+
+    function pair() {
+      const [a, b] = [...touches.values()];
+      const rect = canvas.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+      return {
+        dist: Math.max(Math.hypot(a.x - b.x, a.y - b.y), 1),
+        // Relative to the canvas centre, the camera's origin.
+        mid: { x: (a.x + b.x) / 2 - cx, y: (a.y + b.y) / 2 - cy },
+      };
+    }
+
+    function onTouchDown(e) {
+      if (e.pointerType !== "touch") return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) {
+        canvas._gesture = true;
+        canvas._gestureUsed = true;
+        canvas._rubberBand = null; // a box-select the first finger started
+        canvas._rubberBandHits = new Set();
+        pinch = { ...pair(), cam: { ...cameraRef.current } };
+      }
+    }
+
+    function onTouchMove(e) {
+      if (!touches.has(e.pointerId)) return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (!pinch || touches.size < 2) return;
+      const now = pair();
+      const { cam } = pinch;
+      const zoom = Math.max(cam.zoom * (now.dist / pinch.dist), 0.001);
+      // The world point under the fingers' midpoint stays under it.
+      const wx = (pinch.mid.x - cam.x) / cam.zoom;
+      const wy = (pinch.mid.y - cam.y) / cam.zoom;
+      setCameraRef.current({ zoom, x: now.mid.x - wx * zoom, y: now.mid.y - wy * zoom });
+    }
+
+    function onTouchUp(e) {
+      if (!touches.delete(e.pointerId)) return;
+      if (touches.size < 2) pinch = null;
+      // Stay in gesture mode until every finger is up, so lifting one
+      // finger doesn't turn the other into a shape drag.
+      if (touches.size === 0) canvas._gesture = false;
+    }
+
     canvas.addEventListener("wheel", onWheel, { passive: false });
-    canvas.addEventListener("mousedown", onMouseDown);
+    canvas.addEventListener("pointerdown", onMouseDown);
     canvas.addEventListener("auxclick", onAuxClick);
+    canvas.addEventListener("pointerdown", onTouchDown, { capture: true });
+    window.addEventListener("pointermove", onTouchMove);
+    window.addEventListener("pointerup", onTouchUp);
+    window.addEventListener("pointercancel", onTouchUp);
 
     return () => {
       canvas.removeEventListener("wheel", onWheel);
-      canvas.removeEventListener("mousedown", onMouseDown);
+      canvas.removeEventListener("pointerdown", onMouseDown);
       canvas.removeEventListener("auxclick", onAuxClick);
+      canvas.removeEventListener("pointerdown", onTouchDown, { capture: true });
+      window.removeEventListener("pointermove", onTouchMove);
+      window.removeEventListener("pointerup", onTouchUp);
+      window.removeEventListener("pointercancel", onTouchUp);
       delete canvas._startPan;
       delete canvas._spaceHeld;
     };

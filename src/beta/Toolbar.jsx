@@ -2,6 +2,7 @@
 // getting the skin out.
 // Wear and Publish come to the beta in phase 2 (RFC-0005); until then they
 // open the skin in the current editor, which has both.
+import { useEffect, useRef, useState } from "react";
 import { toast } from "../utils/toast";
 import Icon from "./Icon.jsx";
 
@@ -38,12 +39,101 @@ function SaveStatus({ saved }) {
   );
 }
 
-export default function Toolbar({ shapes, bonk, skinName, report, saved }) {
+/** Phones: Copy code, Copy link, Wear and Publish behind one button. */
+function MoreMenu({ items }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => {
+      if (!ref.current?.contains(e.target)) setOpen(false);
+    };
+    const esc = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return (
+    <div className="be-more" ref={ref}>
+      <button
+        className="bv-btn bv-btn--primary"
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen(!open)}
+      >
+        Share
+      </button>
+      {open && (
+        <div className="bv-menu bv-menu--end be-more__menu" role="menu">
+          {items.map(([label, run, disabled]) => (
+            <button
+              key={label}
+              className="bv-menu__item"
+              type="button"
+              role="menuitem"
+              disabled={disabled}
+              onClick={() => {
+                setOpen(false);
+                run();
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function Toolbar({ shapes, bonk, skinName, report, saved, compact = false }) {
   const empty = shapes.shapes.length === 0;
   const issues = report && !report.ok;
 
   function openInCurrentEditor() {
     window.open(currentEditorUrl(bonk.buildSkinCode()), "_blank", "noopener");
+  }
+
+  const copyCode = () => copy(decodeURIComponent(bonk.buildSkinCode()), "Skin code");
+  const copyLink = () => copy(`https://editor.bonkverse.io/?skin=${bonk.buildSkinCode()}`, "Link");
+
+  if (compact) {
+    return (
+      <div className="be-toolbar be-toolbar--compact" role="toolbar" aria-label="Skin">
+        <label className="be-name">
+          <span className="bv-visually-hidden">Skin name</span>
+          <input
+            className="be-name__input"
+            value={skinName.name}
+            maxLength={40}
+            onChange={(e) => skinName.setName(e.target.value)}
+          />
+        </label>
+        <button className="bv-btn bv-btn--icon" type="button" aria-label="Undo" onClick={shapes.undo}>
+          <Icon name="undo" />
+        </button>
+        <button className="bv-btn bv-btn--icon" type="button" aria-label="Redo" onClick={shapes.redo}>
+          <Icon name="redo" />
+        </button>
+        <MoreMenu
+          items={[
+            ["Copy code", copyCode, empty],
+            ["Copy link", copyLink, empty],
+            ["Wear (opens the current editor)", openInCurrentEditor, empty],
+            ["Publish (opens the current editor)", openInCurrentEditor, empty],
+          ]}
+        />
+        <div className="be-toolbar__status">
+          <span className="be-badge">Beta</span>
+          <SaveStatus saved={saved} />
+          {issues && <span className="be-warn">Some shapes will change in bonk.io</span>}
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -74,14 +164,14 @@ export default function Toolbar({ shapes, bonk, skinName, report, saved }) {
             Some shapes will change in bonk.io (see Layers)
           </span>
         )}
-        <button className="bv-btn" type="button" disabled={empty} onClick={() => copy(decodeURIComponent(bonk.buildSkinCode()), "Skin code")}>
+        <button className="bv-btn" type="button" disabled={empty} onClick={copyCode}>
           Copy code
         </button>
         <button
           className="bv-btn"
           type="button"
           disabled={empty}
-          onClick={() => copy(`https://editor.bonkverse.io/?skin=${bonk.buildSkinCode()}`, "Link")}
+          onClick={copyLink}
           title="A link that opens this skin in the Bonkverse skin editor"
         >
           Copy link
