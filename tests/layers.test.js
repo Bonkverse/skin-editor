@@ -21,3 +21,11 @@ test("to front / to back keep the chosen shapes' own order", () => {
 test("hidden shapes stay out of the skin", () => {
   assert.deepEqual(visibleShapes([{ id: 1 }, { id: 2, hidden: true }, { id: 3, hidden: false }]), [{ id: 1 }, { id: 3, hidden: false }]);
 });
+
+test("moveTo can keep the current selection instead of selecting the moved shape", () => {
+  // Nothing selected: still nothing selected.
+  assert.deepEqual(moveTo(L, 0, 3, []), { shapes: ["b", "c", "d", "a", "e"], selected: [] });
+  // "c" (2) and "e" (4) selected while "a" moves up: they follow their shapes.
+  const r = moveTo(L, 0, 3, [2, 4]);
+  assert.deepEqual(r.selected.map((i) => r.shapes[i]), ["c", "e"]);
+});
