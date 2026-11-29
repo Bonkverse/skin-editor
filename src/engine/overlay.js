@@ -51,3 +51,42 @@ export function kMeans(pixels, k, iterations) {
   }
   return centroids;
 }
+// ── The reference image's placement (RFC-0005, beta) ─────────────────────────
+// The image is fitted so its longer side spans the ball, then placed like a
+// shape: x, y (editor pixels from the ball's centre), scale, angle (radians).
+
+/** The image's box at scale 1, fitted to the ball: { w, h } in editor pixels. */
+export function imageBox(naturalW, naturalH, ballRadius) {
+  const w = naturalW || 512;
+  const h = naturalH || 512;
+  const fit = (ballRadius * 2) / Math.max(w, h);
+  return { w: w * fit, h: h * fit };
+}
+
+/** What an undo step or the saved copy keeps (not the image itself). */
+export const IMAGE_DEFAULTS = { x: 0, y: 0, scale: 1, angle: 0, opacity: 0.5, visible: true, behind: false };
+
+export function imageSettings(o) {
+  const out = {};
+  for (const k of Object.keys(IMAGE_DEFAULTS)) out[k] = o[k];
+  return out;
+}
+
+export function sameSettings(a, b) {
+  return Object.keys(IMAGE_DEFAULTS).every((k) => a[k] === b[k]);
+}
+
+/** Saved settings checked field by field; anything odd falls back to the default. */
+export function parseImageSettings(raw) {
+  const out = { ...IMAGE_DEFAULTS };
+  if (!raw || typeof raw !== "object") return out;
+  const num = (v) => typeof v === "number" && Number.isFinite(v);
+  if (num(raw.x) && Math.abs(raw.x) < 1e5) out.x = raw.x;
+  if (num(raw.y) && Math.abs(raw.y) < 1e5) out.y = raw.y;
+  if (num(raw.scale) && raw.scale >= 0.05 && raw.scale <= 100) out.scale = raw.scale;
+  if (num(raw.angle)) out.angle = raw.angle;
+  if (num(raw.opacity)) out.opacity = Math.min(1, Math.max(0.05, raw.opacity));
+  if (typeof raw.visible === "boolean") out.visible = raw.visible;
+  if (typeof raw.behind === "boolean") out.behind = raw.behind;
+  return out;
+}

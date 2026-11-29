@@ -17,6 +17,7 @@ import {
   singleHandles, groupHandles, hitHandle, snapAngle, scaleFromCorner,
   snapPoint, snapTargets, SNAP_PX,
 } from "../engine/canvas/handles";
+import { imageBox } from "../engine/overlay";
 import { svgCache } from "../engine/shapes/svgCache";
 import { BALL_RADIUS_PX } from "../engine/bonk/constants";
 import { toast } from "../utils/toast";
@@ -30,6 +31,9 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
   const setOverlayRef = useRef(overlay.setOverlay);
   const toggleOverlayModeRef = useRef(overlay.toggleOverlayMode);
   const setShowOverlayPanelRef = useRef(overlay.setShowOverlayPanel);
+  // The beta's reference image adds commit/undo/redo/stopEditing.
+  const imageApiRef = useRef(overlay);
+  useEffect(() => { imageApiRef.current = overlay; });
 
   useEffect(() => { shapesRef.current = shapes.shapes; });
   useEffect(() => { selectedRef.current = shapes.selectedIndices; });
@@ -81,9 +85,27 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       const ctrl = e.ctrlKey || e.metaKey;
       const shift = e.shiftKey;
 
-      if ((e.key === "o" || e.key === "O") && overlayRef.current.src) {
+      const image = imageApiRef.current;
+      if ((e.key === "o" || e.key === "O") && overlayRef.current.src && !ctrl) {
         toggleOverlayModeRef.current();
-        toast(overlayModeRef.current ? "Overlay mode off" : "Overlay mode on", { type: "info", duration: 1400 });
+        if (image.undo) toast(overlayModeRef.current ? "Back to the shapes" : "Editing the reference image", { type: "info", duration: 1400 });
+        else toast(overlayModeRef.current ? "Overlay mode off" : "Overlay mode on", { type: "info", duration: 1400 });
+        return;
+      }
+
+      // Beta, while editing the reference image: undo/redo and arrows act on
+      // the image; shape shortcuts (delete, copy, paste…) wait.
+      if (image.undo && overlayModeRef.current) {
+        if (ctrl && e.key.toLowerCase() === "z" && !shift) { e.preventDefault(); image.undo(); return; }
+        if (ctrl && (e.key.toLowerCase() === "y" || (shift && e.key.toLowerCase() === "z"))) { e.preventDefault(); image.redo(); return; }
+        if (e.key === "Escape") { image.stopEditing(); return; }
+        const d = shift ? 10 : 1;
+        const arrows = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] };
+        if (arrows[e.key]) {
+          e.preventDefault();
+          const [dx, dy] = arrows[e.key];
+          image.update((o) => ({ x: o.x + dx, y: o.y + dy }));
+        }
         return;
       }
 
@@ -234,8 +256,20 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       const selected = selectedRef.current;
       const world = toWorld(e.clientX, e.clientY);
 
-      // Overlay mode
-      if (overlayModeRef.current) {
+      // Beta: the reference image has the same handles as a shape. A press
+      // anywhere else leaves image editing and goes on to the shapes.
+      if (overlayModeRef.current && getHandleMode() === "separate" && imageApiRef.current.commit) {
+        const ov = overlayRef.current;
+        if (ov.src && ov._img) {
+          const box = imageBox(ov._img.naturalWidth || ov._img.width, ov._img.naturalHeight || ov._img.height, BALL_RADIUS_PX);
+          const hs = singleHandles(ov, box, cam.zoom);
+          const h = hitHandle(world.x, world.y, hs, cam.zoom, getHandleHitScale());
+          if (h?.kind === "rotate") { startImageRotate(world); return; }
+          if (h?.kind === "corner") { startImageScale(h.point); return; }
+          if (insideImage(world, ov, box)) { startImageMove(world); return; }
+        }
+        imageApiRef.current.stopEditing();
+      } else if (overlayModeRef.current) {
         const ovHit = getOverlayHit(world.x, world.y);
         if (ovHit === "handle") { startOverlayHandleDrag(); return; }
         if (ovHit === "body")   { startOverlayBodyDrag(world); return; }
@@ -614,6 +648,49 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
     }
 
+    // ── Reference image (beta) ─────────────────────────────────
+    function insideImage(w, ov, box) {
+      const dx = w.x - ov.x, dy = w.y - ov.y;
+      const cos = Math.cos(-ov.angle), sin = Math.sin(-ov.angle);
+      const lx = dx * cos - dy * sin, ly = dx * sin + dy * cos;
+      return Math.abs(lx) <= (box.w * ov.scale) / 2 && Math.abs(ly) <= (box.h * ov.scale) / 2;
+    }
+    function imageDone() {
+      canvas._guides = null;
+      imageApiRef.current.commit();
+    }
+    function startImageMove(worldStart) {
+      const ov = overlayRef.current;
+      const sx = ov.x, sy = ov.y;
+      follow((ev) => {
+        const w = toWorld(ev.clientX, ev.clientY);
+        // Snaps to the ball's middle lines (Alt: no snapping).
+        const p = snapMove(ev, sx + (w.x - worldStart.x), sy + (w.y - worldStart.y), { xs: [0], ys: [0] });
+        setOverlayRef.current({ x: p.x, y: p.y });
+      }, imageDone);
+    }
+    function startImageRotate(worldStart) {
+      const ov = overlayRef.current;
+      const c = { x: ov.x, y: ov.y };
+      const a0 = Math.atan2(worldStart.y - c.y, worldStart.x - c.x);
+      const startAngle = ov.angle;
+      follow((ev) => {
+        const w = toWorld(ev.clientX, ev.clientY);
+        let angle = startAngle + (Math.atan2(w.y - c.y, w.x - c.x) - a0);
+        if (ev.shiftKey) angle = snapAngle(angle);
+        setOverlayRef.current({ angle });
+      }, imageDone);
+    }
+    function startImageScale(corner) {
+      const ov = overlayRef.current;
+      const c = { x: ov.x, y: ov.y };
+      const startScale = ov.scale;
+      follow((ev) => {
+        const w = toWorld(ev.clientX, ev.clientY);
+        setOverlayRef.current({ scale: scaleFromCorner(startScale, c, corner, w) });
+      }, imageDone);
+    }
+
     // ── Overlay drags ──────────────────────────────────────────
     function startOverlayBodyDrag(worldStart) {
       const ov = overlayRef.current;
@@ -661,6 +738,17 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       const w = toWorld(e.clientX, e.clientY);
       let cursor = "";
       let hs = null;
+      const ov = overlayRef.current;
+      if (overlayModeRef.current && ov.src && ov._img) {
+        const box = imageBox(ov._img.naturalWidth || ov._img.width, ov._img.naturalHeight || ov._img.height, BALL_RADIUS_PX);
+        hs = singleHandles(ov, box, cam.zoom);
+        const h = hitHandle(w.x, w.y, hs, cam.zoom);
+        if (h?.kind === "rotate") cursor = "grab";
+        else if (h?.kind === "corner") cursor = (h.point.x > hs.center.x) === (h.point.y > hs.center.y) ? "nwse-resize" : "nesw-resize";
+        else if (insideImage(w, ov, box)) cursor = "move";
+        if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
+        return;
+      }
       if (sel.length === 1 && all[sel[0]] && !all[sel[0]].locked) {
         const meta = svgCache.get(all[sel[0]].id);
         if (meta) hs = singleHandles(all[sel[0]], meta, cam.zoom);

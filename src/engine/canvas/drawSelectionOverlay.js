@@ -26,7 +26,7 @@ export function getHandleMode() {
 }
 
 /** Corner squares, and the rotate handle on its stem from the top edge. */
-function drawSeparateHandles(ctx, handles, zoom) {
+export function drawSeparateHandles(ctx, handles, zoom) {
   const sw = BOX_STROKE / zoom;
   const hr = HANDLE_RADIUS / zoom;
   ctx.save();

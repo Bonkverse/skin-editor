@@ -2,7 +2,7 @@
 // bonk.io units, flips and order. With nothing selected, the ball's base
 // colour. The colour picker is the current editor's (React Aria), restyled
 // in beta.css. Eyedropper, palette and layer labels come in phase 3.
-import { memo, useCallback, useRef, useState } from "react";
+import { memo, useCallback, useRef } from "react";
 import ShapeThumbnail from "../components/ShapeThumbnail";
 import { shapeName } from "../engine/shapes/catalog.js";
 import { displayName } from "./personal.js";
@@ -15,35 +15,10 @@ import ColorPicker from "../components/ColorPicker";
 const Picker = memo(ColorPicker);
 import { shapeFields, fieldPatch } from "./units.js";
 import Icon from "./Icon.jsx";
+import NumberField from "./NumberField.jsx";
+import { ImagePanel, ImageStart, ImageSwatches } from "./ReferenceImage.jsx";
 
-/** A number typed in bonk units; applied on Enter or when focus leaves. */
-function NumberField({ label, value, onCommit }) {
-  const [draft, setDraft] = useState(null);
-  function commit() {
-    if (draft === null) return;
-    const n = Number(draft);
-    if (draft.trim() !== "" && Number.isFinite(n)) onCommit(n);
-    setDraft(null);
-  }
-  return (
-    <label className="be-field">
-      <span>{label}</span>
-      <input
-        className="bv-input"
-        inputMode="decimal"
-        value={draft ?? String(value)}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") commit();
-          if (e.key === "Escape") setDraft(null);
-        }}
-      />
-    </label>
-  );
-}
-
-export default function Inspector({ shapes, baseColor, setBaseColor, personal, updatePersonal }) {
+export default function Inspector({ shapes, baseColor, setBaseColor, personal, updatePersonal, image }) {
   const sel = shapes.selectedIndices;
 
   // Stable colour handlers (the shapes API object is new every render).
@@ -70,12 +45,17 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
     [selKey]
   );
 
+  const imageColors = image?.overlay.src ? image.overlay.sampledColors : null;
+  if (image?.overlayMode && image.overlay.src) return <ImagePanel image={image} setBaseColor={setBaseColor} />;
+
   if (sel.length === 0) {
     return (
       <section className="be-inspector" aria-label="Background">
         <h2 className="be-panel-title">Background</h2>
         <Picker key="base" color={baseColor} onPreview={setBaseColor} onCommit={setBaseColor} />
+        <ImageSwatches colors={imageColors} onPick={setBaseColor} label="From the reference image" />
         <p className="be-panel-note">Select a shape on the ball or in Layers to edit it.</p>
+        {image && <ImageStart image={image} />}
       </section>
     );
   }
@@ -91,6 +71,7 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
           </button>
         </div>
         <Picker key={`sel-${selKey}`} color={first.color} onPreview={previewColor} onCommit={commitColor} />
+        <ImageSwatches colors={imageColors} onPick={commitColor} label="From the reference image" />
         <div className="be-row">
           <button className="bv-btn be-btn--sm" type="button" onClick={() => shapes.updateSelectedShapes({ flipX: !first.flipX })}>
             Flip H
@@ -138,6 +119,7 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
         </button>
       </div>
       <Picker color={s.color} onPreview={previewColor} onCommit={commitColor} />
+      <ImageSwatches colors={imageColors} onPick={commitColor} label="From the reference image" />
       <div className="be-fields">
         <NumberField label="X" value={f.x} onCommit={set("x")} />
         <NumberField label="Y" value={f.y} onCommit={set("y")} />

@@ -1,7 +1,9 @@
 // src/hooks/useCanvasRenderer.js
 import { useEffect, useRef } from "react";
 import { drawShape } from "../engine/canvas/drawShape";
-import { drawSelectionOverlay, drawMultiSelectionOverlay, drawRubberBand, drawGuides, getHandleMode } from "../engine/canvas/drawSelectionOverlay";
+import { drawSelectionOverlay, drawMultiSelectionOverlay, drawRubberBand, drawGuides, drawSeparateHandles, getHandleMode } from "../engine/canvas/drawSelectionOverlay";
+import { singleHandles } from "../engine/canvas/handles";
+import { imageBox } from "../engine/overlay";
 import { svgCache } from "../engine/shapes/svgCache";
 import { BALL_RADIUS_PX } from "../engine/bonk/constants";
 
@@ -73,7 +75,25 @@ export function useCanvasRenderer(canvasRef, shapes, camera, baseColor, overlay)
       ctx.fillStyle = bc; ctx.fill();
       ctx.strokeStyle = "#333"; ctx.lineWidth = 3 / cam.zoom; ctx.stroke();
 
-      if (getHandleMode() === "separate") {
+      const separateMode = getHandleMode() === "separate";
+      const editingImage = canvas._overlayMode ?? false;
+      const hasImage = ov.src && ov.visible && ov._img;
+      // Beta: the reference image sits behind or in front of the shapes;
+      // clipped to the ball unless it's being edited.
+      function drawRefImage() {
+        const box = imageBox(ov._img.naturalWidth || ov._img.width, ov._img.naturalHeight || ov._img.height, BALL_RADIUS_PX);
+        const w = box.w * ov.scale, h = box.h * ov.scale;
+        ctx.save();
+        if (!editingImage) { ctx.beginPath(); ctx.arc(0, 0, BALL_RADIUS_PX, 0, Math.PI * 2); ctx.clip(); }
+        ctx.translate(ov.x, ov.y);
+        ctx.rotate(ov.angle);
+        ctx.globalAlpha = ov.opacity;
+        ctx.drawImage(ov._img, -w / 2, -h / 2, w, h);
+        ctx.restore();
+      }
+      if (separateMode && hasImage && ov.behind) drawRefImage();
+
+      if (separateMode) {
         // Beta: every shape at its real depth, so moving a selected shape
         // backward shows it going under the others. The part of a selected
         // shape outside the ball is drawn faintly, to show it hangs over.
@@ -133,6 +153,20 @@ export function useCanvasRenderer(canvasRef, shapes, camera, baseColor, overlay)
         ctx.restore();
       }
 
+      if (separateMode && hasImage && !ov.behind) drawRefImage();
+      if (separateMode && hasImage && editingImage) {
+        const box = imageBox(ov._img.naturalWidth || ov._img.width, ov._img.naturalHeight || ov._img.height, BALL_RADIUS_PX);
+        const hs = singleHandles(ov, box, cam.zoom);
+        ctx.save();
+        ctx.beginPath();
+        hs.corners.forEach((c, k) => (k ? ctx.lineTo(c.x, c.y) : ctx.moveTo(c.x, c.y)));
+        ctx.closePath();
+        ctx.setLineDash([6 / cam.zoom, 4 / cam.zoom]);
+        ctx.strokeStyle = OV_BOX_COLOR; ctx.lineWidth = 1.5 / cam.zoom; ctx.stroke();
+        ctx.restore();
+        drawSeparateHandles(ctx, hs, cam.zoom);
+      }
+
       // ── Selection overlays ────────────────────────────────────
       if (selected.size === 1) {
         const idx = [...selected][0];
@@ -145,7 +179,7 @@ export function useCanvasRenderer(canvasRef, shapes, camera, baseColor, overlay)
       // ── Overlay image — drawn ON TOP of shapes ───────────────
       // Always above shapes so it works as a tracing guide.
       // Clipped to ball when not in overlay mode (edit mode shows full image).
-      if (ov.src && ov.visible && ov._img) {
+      if (!separateMode && ov.src && ov.visible && ov._img) {
         const imgW = ov._img.naturalWidth || ov._img.width || 512;
         const imgH = ov._img.naturalHeight || ov._img.height || 512;
         const fitScale = (BALL_RADIUS_PX * 2) / Math.max(imgW, imgH);

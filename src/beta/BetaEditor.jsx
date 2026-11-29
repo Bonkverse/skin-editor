@@ -21,7 +21,7 @@ import { visibleShapes } from "../engine/layers.js";
 
 import { useShapesEditor } from "../hooks/useShapesEditor";
 import { useCamera } from "../hooks/useCamera";
-import { useOverlay } from "../hooks/useOverlay";
+import { useReferenceImage } from "./useReferenceImage.js";
 import { useSkinName } from "../hooks/useSkinName";
 import EditorCanvas from "../canvas/EditorCanvas";
 import { toast } from "../utils/toast";
@@ -62,7 +62,16 @@ export default function BetaEditor() {
   const me = useAccount();
   const shapes = useShapesEditor();
   const camera = useCamera();
-  const overlay = useOverlay();
+  // Editing the reference image starts with no shapes selected, so the
+  // inspector and shortcuts are the image's.
+  const clearSelRef = useRef(null);
+  const overlay = useReferenceImage({ onStartEditing: () => clearSelRef.current?.() });
+  clearSelRef.current = shapes.clearSelection;
+  // Selecting a shape (e.g. in Layers) goes back to the shapes.
+  const stopImage = overlay.stopEditing;
+  useEffect(() => {
+    if (shapes.selectedIndices.length > 0 && overlay.overlayMode) stopImage();
+  }, [shapes.selectedIndices, overlay.overlayMode, stopImage]);
   const skinName = useSkinName();
   const [baseColor, setBaseColor] = useState(DEFAULT_BASE);
 
@@ -295,6 +304,11 @@ export default function BetaEditor() {
           <button className="bv-btn be-btn--sm" type="button" onClick={fit}>
             Fit
           </button>
+          {overlay.overlayMode && (
+            <button className="bv-btn bv-btn--primary be-btn--sm" type="button" onClick={overlay.stopEditing} title="Back to the shapes · Esc or O">
+              Editing image · Done
+            </button>
+          )}
         </div>
         <div
           className={`be-count ${overLimit ? "be-count--over" : ""}`}
@@ -329,7 +343,7 @@ export default function BetaEditor() {
             <span>
               <kbd>Drag</kbd> a shape to move it (it snaps to the middle and to other shapes; hold <kbd>Alt</kbd> not to) ·{" "}
               <kbd>corners</kbd> resize · the <kbd>dot above</kbd> rotates (<kbd>Shift</kbd>: 15° steps) · drag empty space to box-select ·{" "}
-              <kbd>Space</kbd>+drag pans · scroll zooms
+              <kbd>Space</kbd>+drag pans · scroll zooms · drop an image to trace over it
             </span>
             <button className="be-link-btn" type="button" onClick={toggleHints}>
               Hide hints
@@ -381,8 +395,8 @@ export default function BetaEditor() {
                 updatePersonal={updatePersonal}
               />
             }
-            layers={<Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} />}
-            edit={<Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} />}
+            layers={<Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} image={overlay} />}
+            edit={<Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} image={overlay} />}
           />
         </div>
       ) : (
@@ -400,8 +414,8 @@ export default function BetaEditor() {
           />
           {stage}
           <aside className="be-side" aria-label="Selected shape and layers">
-            <Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} />
-            <Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} />
+            <Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} image={overlay} />
+            <Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} image={overlay} />
           </aside>
         </div>
       )}

@@ -6,6 +6,8 @@
 // - The eye hides a shape: it isn't drawn, and it's left out of the skin
 //   (copy, wear, publish) until shown again.
 // - The lock stops a shape being selected or moved on the canvas.
+// - The reference image, if there is one, has its own row above or below the
+//   shapes (where it's drawn); it isn't a layer of the skin.
 // Groups and labels come in phase 3.
 import { memo, useRef, useState } from "react";
 import ShapeThumbnail from "../components/ShapeThumbnail";
@@ -16,7 +18,37 @@ import Icon from "./Icon.jsx";
 
 // getShapes() returns the live shapes API: this list skips redraws during
 // drags (see the memo below), so its actions must not use a stale copy.
-function Layers({ shapes, getShapes, report, baseColor, personal }) {
+function ImageRow({ image }) {
+  const ov = image.overlay;
+  return (
+    <div className="be-layer-row be-layer-row--image">
+      <span className="be-layer__grip be-layer__grip--none" aria-hidden="true" />
+      <button
+        type="button"
+        className="be-layer"
+        aria-pressed={image.overlayMode}
+        onClick={() => (image.overlayMode ? image.stopEditing() : image.startEditing())}
+        title={`${image.overlayMode ? "Back to the shapes · Esc" : "Edit the reference image · O"} (not in the skin)`}
+      >
+        <img className="be-thumb be-thumb--sm be-image-thumb--sm" src={ov.src} alt="" />
+        <span className="be-layer__name">Reference image</span>
+      </button>
+      <button
+        type="button"
+        className="be-layer__toggle"
+        aria-pressed={ov.visible}
+        aria-label={ov.visible ? "Hide the reference image" : "Show the reference image"}
+        onClick={() => image.update({ visible: !ov.visible })}
+      >
+        <Icon name={ov.visible ? "eye" : "eyeOff"} size={16} />
+      </button>
+      <span className="be-layer__toggle be-layer__grip--none" aria-hidden="true" />
+    </div>
+  );
+}
+
+function Layers({ shapes, getShapes, report, baseColor, personal, image }) {
+  const hasImage = !!image?.overlay.src;
   const list = shapes.shapes;
   const n = list.length;
   const visible = list.filter((s) => !s.hidden).length;
@@ -109,6 +141,7 @@ function Layers({ shapes, getShapes, report, baseColor, personal }) {
         {n > visible && <span className="be-meta">{n - visible} hidden</span>}
       </div>
       {n === 0 && <p className="be-panel-note">No shapes yet. Add one from Shapes.</p>}
+      {hasImage && !image.overlay.behind && <ImageRow image={image} />}
       <ol className="be-layer-list" ref={listRef}>
         {list
           .map((s, i) => ({ s, i }))
@@ -188,6 +221,7 @@ function Layers({ shapes, getShapes, report, baseColor, personal }) {
             );
           })}
       </ol>
+      {hasImage && image.overlay.behind && <ImageRow image={image} />}
       <div className="be-layer be-layer--base" aria-hidden="true">
         <span className="be-layer__name be-muted">Base colour (the ball)</span>
       </div>
@@ -203,6 +237,13 @@ const layerKey = (p) =>
   "|" +
   p.shapes.selectedIndices.join(",");
 
+// The image row shows only these, and its buttons use the image's stable
+// functions, so moving the image doesn't redraw the list either.
+const imageKey = (p) => {
+  const o = p.image?.overlay;
+  return o?.src ? `${o.src}:${o.visible}:${o.behind}:${p.image.overlayMode}` : "";
+};
+
 export default memo(
   Layers,
   (a, b) =>
@@ -210,5 +251,6 @@ export default memo(
     a.baseColor === b.baseColor &&
     a.personal === b.personal &&
     a.getShapes === b.getShapes &&
+    imageKey(a) === imageKey(b) &&
     layerKey(a) === layerKey(b)
 );
