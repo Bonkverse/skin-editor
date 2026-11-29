@@ -5,7 +5,7 @@
 //
 // Paths starting with / are on bonkverse.io. bonkverse.io's session cookie
 // covers .bonkverse.io, so account.mjs can read /api/me/ from here.
-import { useState } from "react";
+import { memo, useState } from "react";
 import nav from "@bonkverse/ui/nav.json";
 import {
   otherAccounts,
@@ -96,7 +96,8 @@ function AccountSwitcher({ me, here }) {
   );
 }
 
-export default function SiteHeader({ me }) {
+// memo: redraws only when the account changes, not on every edit.
+export default memo(function SiteHeader({ me }) {
   const account = me?.user ?? null;
   const here = location.href;
 
@@ -239,4 +240,4 @@ export default function SiteHeader({ me }) {
       </div>
     </header>
   );
-}
+});

@@ -1,7 +1,7 @@
 // The pieces of "Mine" (RFC-0005 1B): naming a new category, renaming or
 // deleting one, and the inspector section where a person gives the selected
 // shape their own name and tags and puts it in their categories.
-import { useState } from "react";
+import { memo, useState } from "react";
 import { shapeName, shapeTags } from "../engine/shapes/catalog.js";
 import {
   LIMITS,
@@ -157,7 +157,7 @@ function CommitInput({ label, value, placeholder, onCommit, maxLength }) {
 }
 
 /** Inspector section: the selected shape's name, tags and categories, for this person. */
-export function ShapeNotes({ id, personal, update }) {
+export const ShapeNotes = memo(function ShapeNotes({ id, personal, update }) {
   const mine = personal.categories;
   return (
     <details className="be-notes">
@@ -199,4 +199,4 @@ export function ShapeNotes({ id, personal, update }) {
       </div>
     </details>
   );
-}
+});

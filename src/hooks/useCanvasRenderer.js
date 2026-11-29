@@ -1,7 +1,7 @@
 // src/hooks/useCanvasRenderer.js
 import { useEffect, useRef } from "react";
 import { drawShape } from "../engine/canvas/drawShape";
-import { drawSelectionOverlay, drawMultiSelectionOverlay, drawRubberBand } from "../engine/canvas/drawSelectionOverlay";
+import { drawSelectionOverlay, drawMultiSelectionOverlay, drawRubberBand, drawGuides } from "../engine/canvas/drawSelectionOverlay";
 import { svgCache } from "../engine/shapes/svgCache";
 import { BALL_RADIUS_PX } from "../engine/bonk/constants";
 
@@ -167,6 +167,9 @@ export function useCanvasRenderer(canvasRef, shapes, camera, baseColor, overlay)
       // ── Rubber-band rect ──────────────────────────────────────
       const rb = canvas._rubberBand;
       if (rb) drawRubberBand(ctx, rb.x1, rb.y1, rb.x2, rb.y2, cam.zoom);
+
+      // ── Snap guides (set by useCanvasInteraction while a drag snaps) ──
+      drawGuides(ctx, canvas._guides, cam.zoom);
 
       ctx.restore();
     }

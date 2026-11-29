@@ -1,11 +1,12 @@
 // The layer list, top layer first, with the 16-layer budget and what bonk.io
 // would change about each shape. Drag to reorder, groups and labels come in
 // phases 1 and 3 (RFC-0005).
+import { memo } from "react";
 import ShapeThumbnail from "../components/ShapeThumbnail";
 import { displayName } from "./personal.js";
 import { BONK_MAX_LAYERS } from "../engine/bonk/validate.js";
 
-export default function Layers({ shapes, report, baseColor, personal }) {
+function Layers({ shapes, report, baseColor, personal }) {
   const list = shapes.shapes;
   const issuesAt = (i) => report?.perShape[i]?.issues ?? [];
 
@@ -64,3 +65,14 @@ export default function Layers({ shapes, report, baseColor, personal }) {
     </section>
   );
 }
+
+// The list only shows each shape's kind, colour and selection, so moving,
+// scaling or rotating a shape (every frame of a drag) doesn't redraw it.
+const layerKey = (p) =>
+  p.shapes.shapes.map((s) => `${s.id}:${s.color}:${s.hidden ? 1 : 0}`).join(",") + "|" + p.shapes.selectedIndices.join(",");
+
+export default memo(
+  Layers,
+  (a, b) =>
+    a.report === b.report && a.baseColor === b.baseColor && a.personal === b.personal && layerKey(a) === layerKey(b)
+);

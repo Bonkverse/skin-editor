@@ -2,7 +2,7 @@
 // getting the skin out.
 // Wear and Publish come to the beta in phase 2 (RFC-0005); until then they
 // open the skin in the current editor, which has both.
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { toast } from "../utils/toast";
 import Icon from "./Icon.jsx";
 
@@ -22,7 +22,8 @@ async function copy(text, what) {
   }
 }
 
-function SaveStatus({ saved }) {
+// memo: formatting the time is slow enough to show up on every drag frame.
+const SaveStatus = memo(function SaveStatus({ saved }) {
   if (!saved) return null;
   if (!saved.ok) {
     return (
@@ -37,7 +38,7 @@ function SaveStatus({ saved }) {
       Saved in this browser
     </span>
   );
-}
+});
 
 /** Phones: Copy code, Copy link, Wear and Publish behind one button. */
 function MoreMenu({ items }) {

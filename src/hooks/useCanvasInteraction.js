@@ -11,8 +11,12 @@ import { hitTestShapes } from "../engine/canvas/hitTest";
 import {
   isOnHandle, isOnBox,
   getMultiSelectBounds, isOnMultiHandle, isInMultiBox,
-  setHandleHitScale,
+  setHandleHitScale, getHandleHitScale, getHandleMode,
 } from "../engine/canvas/drawSelectionOverlay";
+import {
+  singleHandles, groupHandles, hitHandle, snapAngle, scaleFromCorner,
+  snapPoint, snapTargets, SNAP_PX,
+} from "../engine/canvas/handles";
 import { svgCache } from "../engine/shapes/svgCache";
 import { BALL_RADIUS_PX } from "../engine/bonk/constants";
 import { toast } from "../utils/toast";
@@ -37,6 +41,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
 
   const updateShapeRef = useRef(shapes.updateShape);
   const updateSelectedRef = useRef(shapes.updateSelectedShapes);
+  const changeShapesRef = useRef(shapes.changeShapes);
   const moveSelectedRef = useRef(shapes.moveSelectedShapes);
   const nudgeSelectedRef = useRef(shapes.nudgeSelected);
   const setSelectedRef = useRef(shapes.setSelectedIndices);
@@ -50,6 +55,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
 
   useEffect(() => { updateShapeRef.current = shapes.updateShape; });
   useEffect(() => { updateSelectedRef.current = shapes.updateSelectedShapes; });
+  useEffect(() => { changeShapesRef.current = shapes.changeShapes; });
   useEffect(() => { moveSelectedRef.current = shapes.moveSelectedShapes; });
   useEffect(() => { nudgeSelectedRef.current = shapes.nudgeSelected; });
   useEffect(() => { setSelectedRef.current = shapes.setSelectedIndices; });
@@ -219,6 +225,9 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       if (e.button !== 0) return;
       if (canvas._gesture || (e.pointerType === "touch" && !e.isPrimary)) return;
       setHandleHitScale(e.pointerType === "touch" ? 3 : 1);
+      // Selected page text (e.g. after Ctrl+A) would turn this press into a
+      // browser text drag and cancel it.
+      window.getSelection?.()?.removeAllRanges();
 
       const cam = cameraRef.current;
       const allShapes = shapesRef.current;
@@ -231,6 +240,29 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
         if (ovHit === "handle") { startOverlayHandleDrag(); return; }
         if (ovHit === "body")   { startOverlayBodyDrag(world); return; }
         toggleOverlayModeRef.current(); return;
+      }
+
+      const separate = getHandleMode() === "separate";
+
+      // Separate handles (beta): rotate above the top edge, scale at corners.
+      // Checked before Shift+click, since Shift while rotating snaps to 15°.
+      if (separate && selected.length > 1) {
+        const bounds = getMultiSelectBounds(allShapes, selected, svgCache, cam.zoom);
+        if (bounds) {
+          const hs = groupHandles(bounds, cam.zoom);
+          const h = hitHandle(world.x, world.y, hs, cam.zoom, getHandleHitScale());
+          if (h?.kind === "rotate") { startGroupTransform(selected, hs.center, world, "rotate"); return; }
+          if (h?.kind === "corner") { startGroupTransform(selected, hs.center, h.point, "scale"); return; }
+        }
+      }
+      if (separate && selected.length === 1) {
+        const selShape = allShapes[selected[0]];
+        const meta = selShape && svgCache.get(selShape.id);
+        if (selShape && meta && !selShape.locked) {
+          const h = hitHandle(world.x, world.y, singleHandles(selShape, meta, cam.zoom), cam.zoom, getHandleHitScale());
+          if (h?.kind === "rotate") { startRotate(selected[0], selShape, world); return; }
+          if (h?.kind === "corner") { startScale(selected[0], selShape, h.point); return; }
+        }
       }
 
       // ── Shift+click: always toggle, never drag ────────────────
@@ -250,7 +282,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       // Multi-select group handle / box (no shift)
       if (selected.length > 1) {
         const bounds = getMultiSelectBounds(allShapes, selected, svgCache, cam.zoom);
-        if (bounds && isOnMultiHandle(world.x, world.y, bounds, cam.zoom)) {
+        if (!separate && bounds && isOnMultiHandle(world.x, world.y, bounds, cam.zoom)) {
           startMultiHandleDrag(world, selected, bounds); return;
         }
         if (bounds && isInMultiBox(world.x, world.y, bounds)) {
@@ -262,7 +294,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       if (selected.length === 1) {
         const selShape = allShapes[selected[0]];
         if (selShape && !selShape.locked) {
-          if (isOnHandle(world.x, world.y, selShape, svgCache, cam.zoom)) {
+          if (!separate && isOnHandle(world.x, world.y, selShape, svgCache, cam.zoom)) {
             startHandleDrag(e, selected[0], selShape); return;
           }
           if (isOnBox(world.x, world.y, selShape, svgCache)) {
@@ -350,7 +382,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
 
       function onUp() {
         window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp);
         const rb = canvas._rubberBand;
         canvas._rubberBand = null;
         canvas._rubberBandHits = new Set();
@@ -363,7 +395,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       }
 
       window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
     }
 
     // ── Multi-shape drag ───────────────────────────────────────
@@ -372,14 +404,22 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       for (const idx of selectedIndices) {
         startPositions[idx] = { x: allShapes[idx].x, y: allShapes[idx].y };
       }
+      // Separate-handle mode snaps the group's centre (see snapMove).
+      const bounds = getMultiSelectBounds(allShapes, selectedIndices, svgCache, cameraRef.current.zoom);
+      const startCenter = bounds
+        ? { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 }
+        : { x: 0, y: 0 };
+      const targets = snapTargets(allShapes, new Set(selectedIndices));
       function onMove(ev) {
         if (canvas._gesture) return; // two fingers down: pinch/pan, not this drag
         const w = toWorld(ev.clientX, ev.clientY);
-        moveSelectedRef.current(startPositions, w.x - worldStart.x, w.y - worldStart.y, { commit: false });
+        const p = snapMove(ev, startCenter.x + w.x - worldStart.x, startCenter.y + w.y - worldStart.y, targets);
+        moveSelectedRef.current(startPositions, p.x - startCenter.x, p.y - startCenter.y, { commit: false });
       }
       function onUp() {
+        canvas._guides = null;
         window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp);
         const finalShapes = shapesRef.current;
         moveSelectedRef.current(
           Object.fromEntries(Object.keys(startPositions).map(i => [i, { x: finalShapes[i].x, y: finalShapes[i].y }])),
@@ -387,7 +427,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
         );
       }
       window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
     }
 
     // ── Multi handle drag ──────────────────────────────────────
@@ -425,31 +465,119 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       }
       function onUp() {
         window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp);
         updateSelectedRef.current({}, { commit: true });
       }
       window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
     }
 
     // ── Single shape drag ──────────────────────────────────────
     function startShapeDrag(index, shape, worldStart) {
       const startX = shape.x, startY = shape.y;
       let currentX = startX, currentY = startY;
+      const targets = snapTargets(shapesRef.current, new Set([index]));
       function onMove(ev) {
         if (canvas._gesture) return; // two fingers down: pinch/pan, not this drag
         const w = toWorld(ev.clientX, ev.clientY);
-        currentX = startX + (w.x - worldStart.x);
-        currentY = startY + (w.y - worldStart.y);
+        const p = snapMove(ev, startX + (w.x - worldStart.x), startY + (w.y - worldStart.y), targets);
+        currentX = p.x;
+        currentY = p.y;
         updateShapeRef.current(index, { x: currentX, y: currentY }, { commit: false });
       }
       function onUp() {
+        canvas._guides = null;
         window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp);
         updateShapeRef.current(index, { x: currentX, y: currentY }, { commit: true });
       }
       window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
+    }
+
+    // ── Snapping (separate-handle mode only) ───────────────────
+    // A moved centre snaps to the ball's middle lines and other shapes'
+    // centres; Alt turns it off. Guides are drawn by useCanvasRenderer.
+    function snapMove(ev, x, y, targets) {
+      if (getHandleMode() !== "separate" || ev.altKey) {
+        canvas._guides = null;
+        return { x, y };
+      }
+      const p = snapPoint(x, y, targets, SNAP_PX / cameraRef.current.zoom);
+      canvas._guides = p.guides;
+      return p;
+    }
+
+    // Follows the pointer until it's released; onMove gets each move event.
+    function follow(onMove, onDone) {
+      function move(ev) {
+        if (canvas._gesture) return; // two fingers down: pinch/pan, not this drag
+        onMove(ev);
+      }
+      function up() {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", up);
+        onDone();
+      }
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", up);
+    }
+
+    // ── Rotate handle (one shape): Shift snaps to 15° ──────────
+    function startRotate(index, shape, worldStart) {
+      const c = { x: shape.x, y: shape.y };
+      const a0 = Math.atan2(worldStart.y - c.y, worldStart.x - c.x);
+      const startAngle = shape.angle;
+      follow((ev) => {
+        const w = toWorld(ev.clientX, ev.clientY);
+        let angle = startAngle + (Math.atan2(w.y - c.y, w.x - c.x) - a0);
+        if (ev.shiftKey) angle = snapAngle(angle);
+        updateShapeRef.current(index, { angle }, { commit: false });
+      }, () => updateShapeRef.current(index, {}, { commit: true }));
+    }
+
+    // ── Corner handle (one shape): scales about the centre ─────
+    function startScale(index, shape, corner) {
+      const c = { x: shape.x, y: shape.y };
+      const startScale = shape.scale;
+      follow((ev) => {
+        const w = toWorld(ev.clientX, ev.clientY);
+        updateShapeRef.current(index, { scale: scaleFromCorner(startScale, c, corner, w) }, { commit: false });
+      }, () => updateShapeRef.current(index, {}, { commit: true }));
+    }
+
+    // ── Group rotate or scale, about the group's centre ────────
+    function startGroupTransform(selectedIndices, center, from, mode) {
+      const all = shapesRef.current;
+      const start = {};
+      for (const idx of selectedIndices) start[idx] = { ...all[idx] };
+      const a0 = Math.atan2(from.y - center.y, from.x - center.x);
+      const d0 = Math.hypot(from.x - center.x, from.y - center.y) || 1;
+      follow((ev) => {
+        const w = toWorld(ev.clientX, ev.clientY);
+        let turn = 0, k = 1;
+        if (mode === "rotate") {
+          turn = Math.atan2(w.y - center.y, w.x - center.x) - a0;
+          if (ev.shiftKey) turn = snapAngle(turn);
+        } else {
+          k = Math.hypot(w.x - center.x, w.y - center.y) / d0;
+        }
+        const cos = Math.cos(turn), sin = Math.sin(turn);
+        changeShapesRef.current((prev) => prev.map((s, i) => {
+          const st = start[i];
+          if (!st || s.locked) return s;
+          const dx = st.x - center.x, dy = st.y - center.y;
+          return {
+            ...s,
+            angle: st.angle + turn,
+            scale: Math.max(0.05, st.scale * k),
+            x: center.x + (dx * cos - dy * sin) * k,
+            y: center.y + (dx * sin + dy * cos) * k,
+          };
+        }), { commit: false });
+      }, () => changeShapesRef.current((prev) => prev, { commit: true }));
     }
 
     // ── Single handle drag ─────────────────────────────────────
@@ -479,11 +607,11 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       }
       function onUp() {
         window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp);
         updateShapeRef.current(index, {}, { commit: true });
       }
       window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
     }
 
     // ── Overlay drags ──────────────────────────────────────────
@@ -495,8 +623,8 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
         const w = toWorld(ev.clientX, ev.clientY);
         setOverlayRef.current((o) => ({ ...o, x: startX + (w.x - worldStart.x), y: startY + (w.y - worldStart.y) }));
       }
-      function onUp() { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); }
-      window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp);
+      function onUp() { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp); }
+      window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
     }
 
     function startOverlayHandleDrag() {
@@ -519,11 +647,46 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
         const ad = Math.atan2(curVec.y, curVec.x) - Math.atan2(startVec.y, startVec.x);
         setOverlayRef.current((o) => ({ ...o, scale: Math.max(0.05, startScale * (dist / startDist)), angle: startAngle + ad }));
       }
-      function onUp() { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); }
-      window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp);
+      function onUp() { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp); }
+      window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
     }
 
+    // Separate-handle mode: the cursor says what a press would do.
+    function onHover(e) {
+      if (getHandleMode() !== "separate" || e.buttons || e.pointerType !== "mouse") return;
+      if (canvas._isPanning || canvas._spaceHeld?.current) return;
+      const cam = cameraRef.current;
+      const all = shapesRef.current;
+      const sel = selectedRef.current;
+      const w = toWorld(e.clientX, e.clientY);
+      let cursor = "";
+      let hs = null;
+      if (sel.length === 1 && all[sel[0]] && !all[sel[0]].locked) {
+        const meta = svgCache.get(all[sel[0]].id);
+        if (meta) hs = singleHandles(all[sel[0]], meta, cam.zoom);
+      } else if (sel.length > 1) {
+        const b = getMultiSelectBounds(all, sel, svgCache, cam.zoom);
+        if (b) hs = groupHandles(b, cam.zoom);
+      }
+      const h = hs && hitHandle(w.x, w.y, hs, cam.zoom);
+      if (h?.kind === "rotate") cursor = "grab";
+      else if (h?.kind === "corner") {
+        // Diagonal arrows along the corner's direction from the centre.
+        const right = h.point.x > hs.center.x, below = h.point.y > hs.center.y;
+        cursor = right === below ? "nwse-resize" : "nesw-resize";
+      } else if (hitTestShapes(w.x, w.y, all) !== null) cursor = "move";
+      if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
+    }
+
+    const noDrag = (e) => e.preventDefault();
+
     canvas.addEventListener("pointerdown", onMouseDown);
-    return () => canvas.removeEventListener("pointerdown", onMouseDown);
+    canvas.addEventListener("pointermove", onHover);
+    canvas.addEventListener("dragstart", noDrag);
+    return () => {
+      canvas.removeEventListener("pointerdown", onMouseDown);
+      canvas.removeEventListener("pointermove", onHover);
+      canvas.removeEventListener("dragstart", noDrag);
+    };
   }, []);
 }

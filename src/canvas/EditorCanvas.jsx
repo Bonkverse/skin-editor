@@ -1,14 +1,18 @@
 // src/canvas/EditorCanvas.jsx
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+import { setHandleMode } from "../engine/canvas/drawSelectionOverlay";
 import { useCanvasRenderer } from "../hooks/useCanvasRenderer";
 import { useCanvasInteraction } from "../hooks/useCanvasInteraction";
 import { useCanvasCameraControls } from "../hooks/useCanvasCameraControls";
 
 // fill: size to the parent instead of the window (the beta's canvas sits
 // between side panels).
-export default function EditorCanvas({ shapes, camera, overlay, baseColor, canvasBg, onActivateOverlay, fill = false }) {
+// handles: "combined" (one handle scales and rotates; the current editor) or
+// "separate" (corner handles scale, a handle above rotates, snapping; the beta).
+export default function EditorCanvas({ shapes, camera, overlay, baseColor, canvasBg, onActivateOverlay, fill = false, handles = "combined" }) {
   const canvasRef = useRef(null);
+  useEffect(() => setHandleMode(handles), [handles]);
 
   useCanvasRenderer(canvasRef, shapes, camera, baseColor, overlay);
   useCanvasInteraction(canvasRef, shapes, camera, overlay);
@@ -35,7 +39,7 @@ export default function EditorCanvas({ shapes, camera, overlay, baseColor, canva
     <canvas
       ref={canvasRef}
       className="editor-canvas"
-      style={{ width: fill ? "100%" : "100vw", height: fill ? "100%" : "100vh", display: "block", cursor: "default", background: canvasBg, touchAction: "none" }}
+      style={{ width: fill ? "100%" : "100vw", height: fill ? "100%" : "100vh", display: "block", cursor: "default", background: canvasBg, touchAction: "none", userSelect: "none", WebkitUserSelect: "none" }}
       onDragOver={onDragOver}
       onDrop={onDrop}
     />

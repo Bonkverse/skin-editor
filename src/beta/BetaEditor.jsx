@@ -298,14 +298,16 @@ export default function BetaEditor() {
             baseColor={baseColor}
             canvasBg="transparent"
             fill
+            handles="separate"
           />
         </div>
 
         {!phone && hints && (
           <div className="be-hints">
             <span>
-              <kbd>Drag</kbd> a shape to move it · the <kbd>corner handle</kbd> scales and rotates · drag empty space to{" "}
-              <kbd>box-select</kbd> · <kbd>Space</kbd>+drag or middle mouse pans · scroll zooms
+              <kbd>Drag</kbd> a shape to move it (it snaps to the middle and to other shapes; hold <kbd>Alt</kbd> not to) ·{" "}
+              <kbd>corners</kbd> resize · the <kbd>dot above</kbd> rotates (<kbd>Shift</kbd>: 15° steps) · drag empty space to box-select ·{" "}
+              <kbd>Space</kbd>+drag pans · scroll zooms
             </span>
             <button className="be-link-btn" type="button" onClick={toggleHints}>
               Hide hints
