@@ -624,6 +624,77 @@ kbd {
   list-style: none;
 }
 
+.be-layer-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.be-layer-row .be-layer {
+  flex: 1;
+  min-width: 0;
+}
+.be-layer-row--hidden .be-layer {
+  opacity: 0.5;
+}
+.be-layer-row--dragging {
+  opacity: 0.4;
+}
+/* Where a dragged row will land. */
+.be-layer-row--gap-before::before,
+.be-layer-row--gap-after::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--bv-link);
+}
+.be-layer-row--gap-before::before {
+  top: -2px;
+}
+.be-layer-row--gap-after::after {
+  bottom: -2px;
+}
+
+.be-layer__grip,
+.be-layer__toggle {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--bv-radius-sm);
+  background: none;
+  color: var(--bv-muted);
+  cursor: pointer;
+}
+.be-layer__grip {
+  cursor: grab;
+  touch-action: none; /* a finger drag reorders instead of scrolling */
+}
+.be-layer__grip:active {
+  cursor: grabbing;
+}
+.be-layer__grip:hover,
+.be-layer__toggle:hover {
+  background: var(--bv-hover);
+  color: var(--bv-text);
+}
+.be-layer__toggle[aria-pressed="false"] {
+  color: var(--bv-text);
+}
+.be-layer__toggle[aria-label^="Unlock"] {
+  color: var(--bv-text);
+}
+.be-app--phone .be-layer__grip,
+.be-app--phone .be-layer__toggle {
+  width: 40px;
+  height: 44px;
+}
+
 .be-layer {
   display: flex;
   align-items: center;

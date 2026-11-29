@@ -15,11 +15,13 @@ import { skinToEditor } from "../engine/bonk/convert.js";
 import { validateSkin, BONK_MAX_LAYERS } from "../engine/bonk/validate.js";
 import { warmRasterCache, getRasterized, clearRasterCache } from "../engine/canvas/rasterCache.js";
 import { BALL_RADIUS_PX } from "../engine/bonk/constants.js";
+import { editorToSkin } from "../engine/bonk/convert.js";
+import { encodeSkin } from "../engine/bonk/encodeSkin.js";
+import { visibleShapes } from "../engine/layers.js";
 
 import { useShapesEditor } from "../hooks/useShapesEditor";
 import { useCamera } from "../hooks/useCamera";
 import { useOverlay } from "../hooks/useOverlay";
-import { useBonkSerializer } from "../hooks/useBonkSerializer";
 import { useSkinName } from "../hooks/useSkinName";
 import EditorCanvas from "../canvas/EditorCanvas";
 import { toast } from "../utils/toast";
@@ -63,7 +65,6 @@ export default function BetaEditor() {
   const overlay = useOverlay();
   const skinName = useSkinName();
   const [baseColor, setBaseColor] = useState(DEFAULT_BASE);
-  const bonk = useBonkSerializer(shapes, baseColor, setBaseColor);
 
   const [svgsReady, setSvgsReady] = useState(false);
   const [shelfOpen, setShelfOpen] = useState(true);
@@ -252,15 +253,36 @@ export default function BetaEditor() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const count = shapes.shapes.length;
+  const count = shapes.shapes.filter((s) => !s.hidden).length; // hidden ones aren't in the skin
   // bonk.io checks run shortly after the shapes stop changing, not on every
-  // frame of a drag (as the current editor does).
+  // frame of a drag (as the current editor does). Hidden shapes aren't in the
+  // skin, so they're left out; issuesByIndex maps results back to all shapes.
   const [report, setReport] = useState(null);
   useEffect(() => {
     if (!svgsReady) return;
-    const t = setTimeout(() => setReport(validateSkin(shapes.shapes, svgCache)), 150);
+    const t = setTimeout(() => {
+      const order = [];
+      shapes.shapes.forEach((s, i) => !s.hidden && order.push(i));
+      const r = validateSkin(order.map((i) => shapes.shapes[i]), svgCache);
+      const issuesByIndex = [];
+      r.perShape.forEach((p, k) => (issuesByIndex[order[k]] = p.issues));
+      setReport({ ...r, issuesByIndex });
+    }, 150);
     return () => clearTimeout(t);
   }, [shapes.shapes, svgsReady]);
+
+  // The live shapes API, for panels that skip redraws during drags.
+  const shapesLive = useRef(shapes);
+  shapesLive.current = shapes;
+  const getShapes = useCallback(() => shapesLive.current, []);
+
+  // The skin code: hidden shapes are left out (owner's call, 2026-11-29).
+  const baseLive = useRef(baseColor);
+  baseLive.current = baseColor;
+  const buildCode = useCallback(
+    () => encodeSkin(editorToSkin(visibleShapes(shapesLive.current.shapes), baseLive.current)),
+    []
+  );
   const overLimit = count > BONK_MAX_LAYERS;
 
   // The canvas and its overlays; the same on desktop and phones.
@@ -325,7 +347,7 @@ export default function BetaEditor() {
   return (
     <div className={`be-app ${phone ? "be-app--phone" : ""}`}>
       <SiteHeader me={me} />
-      <Toolbar shapes={shapes} bonk={bonk} skinName={skinName} report={report} saved={saved} compact={phone} />
+      <Toolbar shapes={shapes} buildCode={buildCode} skinName={skinName} report={report} saved={saved} compact={phone} />
       {previous && (
         <div className="be-notice" role="status">
           <span>
@@ -359,7 +381,7 @@ export default function BetaEditor() {
                 updatePersonal={updatePersonal}
               />
             }
-            layers={<Layers shapes={shapes} report={report} baseColor={baseColor} personal={personal} />}
+            layers={<Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} />}
             edit={<Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} />}
           />
         </div>
@@ -379,7 +401,7 @@ export default function BetaEditor() {
           {stage}
           <aside className="be-side" aria-label="Selected shape and layers">
             <Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} />
-            <Layers shapes={shapes} report={report} baseColor={baseColor} personal={personal} />
+            <Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} />
           </aside>
         </div>
       )}
