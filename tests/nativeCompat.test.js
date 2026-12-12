@@ -23,7 +23,7 @@ import { editorShapeIssues } from "../src/engine/bonk/validate.js";
 
 // Codes bonk can't read (it falls back to its defaults).
 const UNREADABLE = ["blank", "garbage", "truncated"];
-// Bonkverse reads colours unsigned, bonk signed; only differs for invalid colours (todo below).
+// Fixtures with colours outside 0..0xffffff (bonk reads them signed).
 const SIGNED_COLOUR = ["out-of-range", "one-bad-field-each"];
 const readable = fixtures.filter((f) => !UNREADABLE.includes(f.name));
 
@@ -62,7 +62,6 @@ test("Bonkverse's encoder writes every skin byte for byte like bonk", () => {
 
 test("Bonkverse's decoder reads every code to the values bonk read", () => {
   for (const f of readable) {
-    if (SIGNED_COLOUR.includes(f.name)) continue;
     // deepStrictEqual compares numbers with Object.is: NaN, -0 and float32 values must match exactly.
     assert.deepStrictEqual(decodeSkinCode(f.code), f.raw, f.name);
   }
@@ -84,7 +83,6 @@ test("codes bonk can't read are errors in Bonkverse, not empty skins", () => {
 
 test("re-encoding a decoded code gives bonk's bytes back (no conversion in between)", () => {
   for (const f of encodeCases) {
-    if (SIGNED_COLOUR.includes(f.name)) continue;
     assert.equal(encodeSkin(decodeSkinCode(f.code)), f.code, f.name);
   }
 });
@@ -94,10 +92,7 @@ test("re-encoding a decoded code gives bonk's bytes back (no conversion in betwe
 const f32 = (v) => Math.fround(v);
 const sameF32 = (a, b) => Object.is(f32(a), f32(b));
 
-test(
-  "an unedited import exports the same float32 values",
-  { todo: "PR 2: convert.js rounds to 6 decimals before float32, e.g. x 1/3 → 0.333333" },
-  () => {
+test("an unedited import exports the same float32 values", () => {
     for (const f of readable) {
       if (SIGNED_COLOUR.includes(f.name)) continue;
       const skin = decodeSkinCode(f.code);
@@ -109,16 +104,20 @@ test(
         }
       });
     }
-  }
-);
+});
 
-test(
-  "invalid colours decode as bonk reads them (signed)",
-  { todo: "PR 2: the decoder reads colours unsigned (-1 → 4294967295); both are invalid and makeSafe makes them 0" },
-  () => {
-    for (const name of SIGNED_COLOUR) assert.deepStrictEqual(decodeSkinCode(byName(name).code), byName(name).raw, name);
+test("an unedited import encodes to bonk's exact bytes after going through the editor", () => {
+  for (const f of encodeCases) {
+    if (f.input.layers.some((l) => !(l.color >= 0 && l.color <= 0xffffff))) continue; // invalid colours aren't editor colours
+    if (!(f.input.bc >= 0 && f.input.bc <= 0xffffff)) continue;
+    const editor = skinToEditor(decodeSkinCode(f.code));
+    assert.equal(encodeSkin(editorToSkin(editor.shapes, editor.baseColor)), f.code, f.name);
   }
-);
+});
+
+test("invalid colours decode as bonk reads them (signed, e.g. -1)", () => {
+  for (const name of SIGNED_COLOUR) assert.deepStrictEqual(decodeSkinCode(byName(name).code), byName(name).raw, name);
+});
 
 test(
   "the validator reports an error for every value bonk's makeSafe would change",
