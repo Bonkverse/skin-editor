@@ -1,4 +1,5 @@
 // src/components/SkinEditorInner.jsx
+import { encodeWearable, nativeSkinIssues } from "../engine/bonk/native";
 import { useState, useEffect, useRef } from "react";
 import { loadAllSvgs } from "../engine/shapes/loadAllSvgs.js";
 import { decodeSkinCode } from "../engine/bonk/decode/decodeSkinBrowser";
@@ -129,7 +130,14 @@ export default function SkinEditorInner() {
     "Some shapes will change in bonk (too big → scale 0.25, too far → moved to the middle, over-rotated → 0°), or with over 16 shapes other players will see only your base colour.";
 
   async function doWear() {
-    const body = new URLSearchParams({ skin_code: bonk.buildSkinCode() });
+    let code;
+    try {
+      code = encodeWearable(bonk.exportSkinObject());
+    } catch (e) {
+      toast(`Can't wear this skin: ${e.message}`, { type: "error", duration: 6000 });
+      return;
+    }
+    const body = new URLSearchParams({ skin_code: code });
     const data = await apiPost("/api/skins/wear-code/", body, {
       onAuth: (kind) => { kind === "bonk" ? setBonkLogin({ busy: false, error: null }) : setBonkverseAuth("wear"); },
     });
@@ -150,9 +158,16 @@ export default function SkinEditorInner() {
     else setBonkLogin({ busy: false, error: data.error === "login_failed" ? "Wrong username or password." : (data.error || "Login failed.") });
   }
 
+  // Wear refuses skins bonk would change, or would show other players only as
+  // the base colour (17+ shapes): no "wear anyway" (owner, 2026-12-12).
+  // Publish still allows them, with its warning.
   function onWearClick() {
-    const { ok } = bonk.validate();
-    if (!ok) { setConfirm({ title: "Wear anyway?", body: ISSUE_BODY, danger: true, onConfirm: () => { setConfirm(null); doWear(); } }); return; }
+    const wear = nativeSkinIssues(bonk.exportSkinObject());
+    if (!wear.ok) {
+      const n = wear.errors.length;
+      toast(`Can't wear this skin: ${wear.errors[0].msg}${n > 1 ? ` (+${n - 1} more)` : ""}. Fix it in Layers, or publish it instead.`, { type: "error", duration: 6000 });
+      return;
+    }
     doWear();
   }
 

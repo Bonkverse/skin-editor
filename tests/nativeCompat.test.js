@@ -20,6 +20,7 @@ import { encodeSkin } from "../src/engine/bonk/encodeSkin.js";
 import { decodeSkinCode } from "../src/engine/bonk/decode/decodeSkinNode.js";
 import { skinToEditor, editorToSkin, bonkLayerToShape } from "../src/engine/bonk/convert.js";
 import { editorShapeIssues } from "../src/engine/bonk/validate.js";
+import { nativeSkinIssues, encodeWearable, NotWearableError } from "../src/engine/bonk/native.js";
 
 // Codes bonk can't read (it falls back to its defaults).
 const UNREADABLE = ["blank", "garbage", "truncated"];
@@ -119,33 +120,47 @@ test("invalid colours decode as bonk reads them (signed, e.g. -1)", () => {
   for (const name of SIGNED_COLOUR) assert.deepStrictEqual(decodeSkinCode(byName(name).code), byName(name).raw, name);
 });
 
-test(
-  "the validator reports an error for every value bonk's makeSafe would change",
-  { todo: "PR 3: no checks for shape ID, colour or non-finite numbers" },
-  () => {
-    for (const f of fixtures) {
-      f.raw.layers.forEach((l, i) => {
-        if (isDeepStrictEqual(l, f.safe.layers[i])) return;
-        const errors = editorShapeIssues(bonkLayerToShape(l), null).filter((x) => x.level === "error");
-        assert.ok(errors.length > 0, `${f.name} layer ${i}: ${JSON.stringify(l)}`);
-      });
-    }
+test("the wearable check reports an error for every value bonk's makeSafe would change", () => {
+  for (const f of fixtures) {
+    const issues = nativeSkinIssues(f.raw);
+    f.raw.layers.forEach((l, i) => {
+      if (isDeepStrictEqual(l, f.safe.layers[i])) return;
+      assert.ok(issues.errors.some((e) => e.layer === i), `${f.name} layer ${i}: ${JSON.stringify(l)}`);
+    });
+    if (f.raw.bc !== f.safe.bc) assert.ok(issues.errors.some((e) => e.field === "bc"), `${f.name} bc`);
   }
-);
+});
 
-test(
-  "the validator warns when bonk's renderer would skip a layer (|x| or |y| over 9999)",
-  { todo: "PR 3: only the 99999 makeSafe limit is checked" },
-  () => {
-    const far = byName("position-limits").raw.layers.find((l) => l.x === 10000);
-    assert.ok(editorShapeIssues(bonkLayerToShape(far), null).length > 0);
+test("a skin is wearable exactly when bonk keeps it as is and other players see its layers", () => {
+  for (const f of fixtures) {
+    const unchanged = isDeepStrictEqual(f.raw, f.safe);
+    const seen = f.raw.layers.length <= 16;
+    assert.equal(nativeSkinIssues(f.raw).ok, unchanged && seen, f.name);
   }
-);
+});
 
-test(
-  "the encoder refuses layer counts bonk can't read back as an AMF3 count (64 or more)",
-  { todo: "PR 3: the encoder has no strict gate; wearable export must stop at 16" },
-  () => {
-    assert.throws(() => encodeSkin(byName("64-layers").input));
+test("the editor's checks also catch NaN and Infinity", () => {
+  for (const name of ["non-finite", "one-bad-field-each"]) {
+    byName(name).raw.layers.forEach((l, i) => {
+      const bad = [l.scale, l.angle, l.x, l.y].some((v) => !Number.isFinite(v));
+      if (!bad) return;
+      assert.ok(editorShapeIssues(bonkLayerToShape(l), null).some((x) => x.level === "error"), `${name} layer ${i}`);
+    });
   }
-);
+});
+
+test("both checks warn when bonk's renderer would skip a layer (|x| or |y| over 9999)", () => {
+  const far = byName("position-limits").raw.layers.find((l) => l.x === 10000);
+  assert.ok(editorShapeIssues(bonkLayerToShape(far), null).some((x) => x.code === "undrawn"));
+  const issues = nativeSkinIssues({ bc: 0, layers: [far] });
+  assert.equal(issues.ok, true); // kept, just not drawn: still wearable
+  assert.ok(issues.warnings.some((w) => w.code === "undrawn"));
+});
+
+test("Wear's encoder refuses 17+ layers (and so 64+); the draft encoder still writes them", () => {
+  for (const name of ["17-layers", "64-layers"]) {
+    assert.throws(() => encodeWearable(byName(name).input), NotWearableError, name);
+    assert.equal(encodeSkin(byName(name).input), byName(name).code, name);
+  }
+  assert.equal(encodeWearable(byName("16-layers").input), byName("16-layers").code);
+});

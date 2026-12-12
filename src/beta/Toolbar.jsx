@@ -94,6 +94,12 @@ function MoreMenu({ items }) {
 export default function Toolbar({ shapes, buildCode, skinName, report, saved, compact = false }) {
   const empty = shapes.shapes.every((s) => s.hidden); // nothing would go into the skin
   const issues = report && !report.ok;
+  // Wear refuses skins bonk would change or show only as the base colour
+  // (owner, 2026-12-12); Copy and Publish stay allowed.
+  const wearBlock = report?.wear && !report.wear.ok ? report.wear.errors[0].msg : null;
+  const wearTitle = wearBlock
+    ? `Can't wear this: ${wearBlock}. You can still copy or publish it.`
+    : "Wear comes to the beta soon. For now this opens the skin in the current editor, which can wear it.";
   const hidden = shapes.shapes.filter((s) => s.hidden).length;
   const hiddenNote = hidden > 0 && (
     <span className="be-meta" role="status" title="Hidden shapes stay in the editor; show them to put them back in the skin.">
@@ -130,7 +136,7 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
           items={[
             ["Copy code", copyCode, empty],
             ["Copy link", copyLink, empty],
-            ["Wear (opens the current editor)", openInCurrentEditor, empty],
+            [wearBlock ? "Wear (not wearable: see Layers)" : "Wear (opens the current editor)", openInCurrentEditor, empty || !!wearBlock],
             ["Publish (opens the current editor)", openInCurrentEditor, empty],
           ]}
         />
@@ -188,9 +194,9 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
         <button
           className="bv-btn"
           type="button"
-          disabled={empty}
+          disabled={empty || !!wearBlock}
           onClick={openInCurrentEditor}
-          title="Wear comes to the beta soon. For now this opens the skin in the current editor, which can wear it."
+          title={wearTitle}
         >
           Wear <Icon name="external" size={16} />
         </button>

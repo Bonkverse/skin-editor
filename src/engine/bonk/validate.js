@@ -14,6 +14,7 @@ export const BONK_SCALE_MAX  = 10;              // makeSafe: |scale|>10 → 0.25
 // chat) drop layers a bit bigger than this too. In a match every layer draws.
 export const BONK_SCALE_MIN  = 0.08 / BONK_UNIT; // ≈0.011755 (soft)
 export const BONK_POS_HARD   = 99999;           // makeSafe: |x|,|y|>99999 → 0 (DESTRUCTIVE on load)
+export const BONK_POS_DRAW   = 9999;            // renderers skip a layer with |x| or |y| past this (kept, not drawn)
 export const BONK_ANGLE_MAX  = 9999;            // makeSafe: |angle|>9999° → 0 (DESTRUCTIVE on load)
 // fromObject (how other players, the lobby and replays get your skin) keeps
 // the layers only if there are 0..16 of them; otherwise they're all dropped
@@ -54,6 +55,12 @@ export function editorShapeIssues(s, meta) {
   const bonkX = units.x;
   const bonkY = units.y;
 
+  // NaN or Infinity (only from imported skins): bonk resets the value.
+  if (![s.scale, s.x, s.y, s.angle ?? 0].every(Number.isFinite)) {
+    out.push({ level: "error", code: "nonfinite", msg: "a number isn't a number (NaN or infinite) — bonk resets it" });
+    return out;
+  }
+
   if (bonkScale > BONK_SCALE_MAX) {
     out.push({ level: "error", code: "large", msg: `scale ${bonkScale.toFixed(2)} > 10 — bonk resets it to 0.25` });
   } else if (bonkScale > 0 && bonkScale < BONK_SCALE_MIN) {
@@ -62,6 +69,8 @@ export function editorShapeIssues(s, meta) {
 
   if (Math.abs(bonkX) > BONK_POS_HARD || Math.abs(bonkY) > BONK_POS_HARD) {
     out.push({ level: "error", code: "pos", msg: `position out of range — bonk resets it to (0,0)` });
+  } else if (Math.abs(bonkX) > BONK_POS_DRAW || Math.abs(bonkY) > BONK_POS_DRAW) {
+    out.push({ level: "warn", code: "undrawn", msg: `more than ${BONK_POS_DRAW} from the middle — bonk keeps it but doesn't draw it` });
   }
 
   const degrees = ((s.angle || 0) * 180) / Math.PI; // editor angle is radians
