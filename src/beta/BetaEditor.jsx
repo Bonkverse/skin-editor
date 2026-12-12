@@ -16,6 +16,7 @@ import { validateSkin, BONK_MAX_LAYERS } from "../engine/bonk/validate.js";
 import { warmRasterCache, getRasterized, clearRasterCache } from "../engine/canvas/rasterCache.js";
 import { BALL_RADIUS_PX } from "../engine/bonk/constants.js";
 import { editorToSkin } from "../engine/bonk/convert.js";
+import { nativeSkinIssues } from "../engine/bonk/native.js";
 import { encodeSkin } from "../engine/bonk/encodeSkin.js";
 import { visibleShapes } from "../engine/layers.js";
 
@@ -295,10 +296,12 @@ export default function BetaEditor() {
       const r = validateSkin(order.map((i) => shapes.shapes[i]), svgCache);
       const issuesByIndex = [];
       r.perShape.forEach((p, k) => (issuesByIndex[order[k]] = p.issues));
-      setReport({ ...r, issuesByIndex });
+      // Wear: the strict check on the final skin (engine/bonk/native.js).
+      const wear = nativeSkinIssues(editorToSkin(order.map((i) => shapes.shapes[i]), baseColor));
+      setReport({ ...r, issuesByIndex, wear });
     }, 150);
     return () => clearTimeout(t);
-  }, [shapes.shapes, svgsReady]);
+  }, [shapes.shapes, svgsReady, baseColor]);
 
   // The live shapes API, for panels that skip redraws during drags.
   const shapesLive = useRef(shapes);
