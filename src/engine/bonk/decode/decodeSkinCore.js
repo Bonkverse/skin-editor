@@ -101,7 +101,9 @@ function readSkin(bytes, oneByteCount) {
 
     const flipX = !!readU8();
     const flipY = !!readU8();
-    const color = readU32() >>> 0;
+    // Signed, as bonk's readInt: valid colours (0..0xffffff) are the same
+    // either way; an invalid one reads as bonk reads it (e.g. -1).
+    const color = readU32() | 0;
 
     return { id, scale, angle, x, y, flipX, flipY, color };
   };
@@ -153,7 +155,7 @@ function readSkin(bytes, oneByteCount) {
   // --- BASE COLOR ---
   // Like bonk.io's Skin.fromString: only version 2+ carries one; older codes
   // get bonk's default blue.
-  const bc = version >= 2 ? readU32() >>> 0 : DEFAULT_BASE_COLOR;
+  const bc = version >= 2 ? readU32() | 0 : DEFAULT_BASE_COLOR;
 
   return { bc, layers };
 }

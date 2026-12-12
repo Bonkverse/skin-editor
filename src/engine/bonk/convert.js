@@ -44,15 +44,35 @@ export function bonkLayerToShape(layer) {
   };
 }
 
-/** One editor shape → one bonk.io layer, rounded to 6 decimals as Export writes. */
+/**
+ * The shortest decimal with the same float32 value as `v`.
+ *
+ * bonk.io stores scale, angle, x and y as float32, so that's the precision
+ * that matters. Rounding to a fixed number of decimals (this used to be 6)
+ * changed values people never edited: an imported x of 1/3 (float32
+ * 0.33333334) came back as 0.333333. The shortest float32-exact decimal
+ * keeps every imported value and still reads cleanly in exported files.
+ * NaN, ±Infinity and ±0 come back unchanged.
+ */
+export function float32Decimal(v) {
+  if (!Number.isFinite(v) || v === 0) return v;
+  const target = Math.fround(v);
+  for (let digits = 1; digits <= 9; digits++) {
+    const n = Number(v.toPrecision(digits));
+    if (Math.fround(n) === target) return n;
+  }
+  return target; // 9 significant digits always suffice for float32
+}
+
+/** One editor shape → one bonk.io layer, in float32-exact shortest decimals. */
 export function shapeToBonkLayer(shape) {
   const { scale, x, y } = toBonkUnits(shape);
   return {
     id: shape.id,
-    scale: +scale.toFixed(6),
-    angle: +((shape.angle * 180) / Math.PI).toFixed(6),
-    x: +x.toFixed(6),
-    y: +y.toFixed(6),
+    scale: float32Decimal(scale),
+    angle: float32Decimal((shape.angle * 180) / Math.PI),
+    x: float32Decimal(x),
+    y: float32Decimal(y),
     flipX: !!shape.flipX,
     flipY: !!shape.flipY,
     color: hexToColor(shape.color),

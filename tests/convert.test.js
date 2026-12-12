@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  colorToHex, hexToColor, toBonkUnits, bonkLayerToShape, shapeToBonkLayer,
+  colorToHex, hexToColor, toBonkUnits, bonkLayerToShape, shapeToBonkLayer, float32Decimal,
   skinToEditor, editorToSkin,
 } from "../src/engine/bonk/convert.js";
 import { BONK_UNIT_PX } from "../src/engine/bonk/constants.js";
@@ -40,10 +40,23 @@ test("skin → editor → skin gives back the same skin", () => {
   assert.deepEqual(editorToSkin(shapes, baseColor), skin);
 });
 
-test("export rounds to 6 decimals", () => {
+test("export writes the shortest decimal with the same float32 value", () => {
   const layer = shapeToBonkLayer({ id: 1, scale: BONK_UNIT_PX / 3, angle: 0.1, x: 1, y: 0, color: "#000000" });
-  assert.equal(layer.scale, 0.333333);
-  assert.equal(layer.angle, 5.729578);
+  assert.equal(layer.scale, 0.33333333); // same float32 as 1/3; 6 decimals (0.333333) was a different float32
+  assert.equal(Math.fround(layer.scale), Math.fround(1 / 3));
+  assert.equal(layer.angle, 5.729578); // already shortest
+  assert.equal(layer.x, 0.042857143);
+});
+
+test("float32Decimal keeps exact values, and NaN, ±Infinity and -0 as they are", () => {
+  for (const v of [0.1, 2.75, 127.35, 9999, -99999, 0.000123456, 1e-7]) {
+    assert.equal(Math.fround(float32Decimal(v)), Math.fround(v), String(v));
+  }
+  assert.equal(float32Decimal(0.1), 0.1);
+  assert.equal(float32Decimal(Math.fround(0.1)), 0.1); // 0.10000000149… reads back as 0.1
+  assert.ok(Number.isNaN(float32Decimal(NaN)));
+  assert.equal(float32Decimal(Infinity), Infinity);
+  assert.ok(Object.is(float32Decimal(-0), -0));
 });
 
 test("toBonkUnits does not round", () => {
