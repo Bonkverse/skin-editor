@@ -86,3 +86,11 @@ Yes this code was made with the help of ChatGPT. What does this mean? It means t
 The purpose of making this repo public and open source is to step away from AI-generated code into something useful and made by community members.
 
 We hope that you'll bear with us as we undergo this transition of being more community and developer friendly :)
+
+## Native compatibility and AI research references
+
+- [Native Bonk.io skin specification](docs/bonk-skin-specification.md)
+- [Compatibility audit](docs/native-compatibility-audit.md)
+- [Skin engine and AI roadmap](docs/skin-engine-ai-roadmap.md)
+
+These documents complement RFC-0005; they do not block the beta release on AI research. Start with native compatibility fixtures and keep draft flexibility separate from strict wearable export.
