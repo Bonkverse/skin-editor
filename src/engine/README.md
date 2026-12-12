@@ -19,3 +19,11 @@ The part of the editor that the RFC-0005 rebuild keeps: everything that knows ab
 | `overlay.js` | The tracing image's colour swatches |
 
 Some of `canvas/` and `shapes/loadSvg.js` need a browser (canvas, DOMParser, Image); they only touch it when called, so importing them in Node is safe.
+
+## Native compatibility and AI research references
+
+- [Native Bonk.io skin specification](../../docs/bonk-skin-specification.md)
+- [Compatibility audit](../../docs/native-compatibility-audit.md)
+- [Skin engine and AI roadmap](../../docs/skin-engine-ai-roadmap.md)
+
+These documents complement RFC-0005; they do not block the beta release on AI research. Start with native compatibility fixtures and keep draft flexibility separate from strict wearable export.
