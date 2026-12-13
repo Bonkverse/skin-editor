@@ -21,6 +21,7 @@ import { visibleShapes, toFront, toBack } from "../engine/layers.js";
 
 import { useShapesEditor } from "../hooks/useShapesEditor";
 import { useCamera } from "../hooks/useCamera";
+import { useCanvasBackground } from "../hooks/useCanvasBackground";
 import { useReferenceImage } from "./useReferenceImage.js";
 import { useSkinName } from "../hooks/useSkinName";
 import EditorCanvas from "../canvas/EditorCanvas";
@@ -506,6 +507,22 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
   saveNowRef.current = saveNow;
   const overLimit = count > BONK_MAX_LAYERS;
 
+  // ── Colours: the ball's (part of the skin) and the canvas's (owner,
+  // 2026-12-13: only for you, shared with the current editor) ─────────
+  const canvasBackground = useCanvasBackground();
+  const [colourFor, setColourFor] = useState("ball");
+  const openColours = (which) => {
+    shapesLive.current.clearSelection();
+    setColourFor(which);
+    if (!phone) setSideOpen(true);
+    // Point at the picker: a short pulse where it is.
+    requestAnimationFrame(() => {
+      const picker = document.querySelector(".be-side .be-inspector, .be-sheet .be-inspector");
+      picker?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      picker?.animate?.([{ boxShadow: "0 0 0 0 var(--bv-action)" }, { boxShadow: "0 0 0 3px var(--bv-action)" }, { boxShadow: "0 0 0 0 var(--bv-action)" }], { duration: 700 });
+    });
+  };
+
   // ── Right-click menus (owner, 2026-12-13; canvasMenus.js) ──────────
   // The canvas reports what was right-clicked (or long-pressed); Layers rows
   // open the same shape menu. Built when opened, from the live state.
@@ -606,16 +623,8 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
             zoomIn: () => zoomBy(1.25),
             zoomOut: () => zoomBy(0.8),
             zoom100: () => camera.setCamera({ ...camera.cameraRef.current, zoom: 1 }),
-            baseColour: () => {
-              shapesLive.current.clearSelection();
-              if (!phone) setSideOpen(true);
-              // Point at the picker: a short pulse where it is.
-              requestAnimationFrame(() => {
-                const picker = document.querySelector(".be-side .be-inspector, .be-sheet .be-inspector");
-                picker?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-                picker?.animate?.([{ boxShadow: "0 0 0 0 var(--bv-action)" }, { boxShadow: "0 0 0 3px var(--bv-action)" }, { boxShadow: "0 0 0 0 var(--bv-action)" }], { duration: 700 });
-              });
-            },
+            baseColour: () => openColours("ball"),
+            canvasColour: () => openColours("canvas"),
             addImage: () => {
               const input = document.createElement("input");
               input.type = "file";
@@ -713,7 +722,7 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
 
   // The canvas and its overlays; the same on desktop and phones.
   const stage = (
-      <main className="be-stage" aria-label="Canvas">
+      <main className="be-stage" aria-label="Canvas" style={canvasBackground.isDefault ? undefined : { background: canvasBackground.canvasBg }}>
         <div className="be-stage__tools">
           <span className="be-chip-static" aria-label="Zoom">
             {Math.round(camera.camera.zoom * 100)}%
@@ -721,7 +730,7 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
           <button className="bv-btn be-btn--sm" type="button" onClick={fit} title="Fit the ball to the window">
             Fit
           </button>
-          {!phone && <ViewMenu prefs={prefs} setPrefs={setPrefs} hints={hints} toggleHints={toggleHints} onShortcuts={openShortcuts} />}
+          {!phone && <ViewMenu prefs={prefs} setPrefs={setPrefs} hints={hints} toggleHints={toggleHints} onShortcuts={openShortcuts} canvas={canvasBackground} onCanvasColour={() => openColours("canvas")} />}
           <button
             className="bv-btn bv-btn--icon be-btn--sm"
             type="button"
@@ -865,7 +874,7 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
               />
             }
             layers={<Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} image={overlay} onRowMenu={onRowMenu} />}
-            edit={<Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} image={overlay} />}
+            edit={<Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} image={overlay} canvas={canvasBackground} colourFor={colourFor} setColourFor={setColourFor} />}
           />
         </div>
       ) : (
@@ -904,7 +913,7 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
               >
                 <Icon name="panelRight" />
               </button>
-              <Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} image={overlay} />
+              <Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} image={overlay} canvas={canvasBackground} colourFor={colourFor} setColourFor={setColourFor} />
               <Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} image={overlay} onRowMenu={onRowMenu} />
             </aside>
           ) : (

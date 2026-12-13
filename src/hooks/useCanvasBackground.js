@@ -1,9 +1,21 @@
 // src/hooks/useCanvasBackground.js
 // The editor canvas's background color. A per-browser viewing preference:
 // it never touches the skin itself (base color, SVG, PNG or skin code).
+// The beta editor uses the same setting (owner, 2026-12-13: shared, per
+// browser), so a colour picked in one editor shows in both.
 import { useCallback, useState } from "react";
 
 export const DEFAULT_CANVAS_BG = "#0d141c";
+
+// Quick choices, shared by both editors' pickers. The first is the default:
+// the current editor's dark canvas, and the theme's own colour in the beta.
+export const CANVAS_PRESETS = [
+  { name: "Dark (default)", hex: DEFAULT_CANVAS_BG },
+  { name: "Slate", hex: "#2a3542" },
+  { name: "Gray", hex: "#6b7480" },
+  { name: "Light", hex: "#c9d1d9" },
+  { name: "White", hex: "#ffffff" },
+];
 
 const STORAGE_KEY = "bv-editor-canvas-bg";
 const HEX_RE = /^#[0-9a-f]{6}$/i;
@@ -38,5 +50,5 @@ export function useCanvasBackground() {
 
   const resetCanvasBg = useCallback(() => setCanvasBg(DEFAULT_CANVAS_BG), [setCanvasBg]);
 
-  return { canvasBg, setCanvasBg, resetCanvasBg };
+  return { canvasBg, setCanvasBg, resetCanvasBg, isDefault: canvasBg === DEFAULT_CANVAS_BG };
 }

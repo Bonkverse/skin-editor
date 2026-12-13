@@ -1,10 +1,12 @@
 // The View menu on the canvas: hide/show panels (\), floating or docked
-// panels, see-through selection, the preview, hints and keyboard shortcuts.
+// panels, see-through selection, the canvas colour, the preview, hints and
+// keyboard shortcuts.
 import { useEffect, useRef, useState } from "react";
 import { GHOST_OPACITIES } from "./layoutPrefs.js";
 import { keyFor } from "../keymap.js";
+import { CANVAS_PRESETS } from "../hooks/useCanvasBackground";
 
-export default function ViewMenu({ prefs, setPrefs, hints, toggleHints, onShortcuts }) {
+export default function ViewMenu({ prefs, setPrefs, hints, toggleHints, onShortcuts, canvas, onCanvasColour }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -66,6 +68,30 @@ export default function ViewMenu({ prefs, setPrefs, hints, toggleHints, onShortc
                 </button>
               ))}
             </div>
+          )}
+          {canvas && (
+            <>
+              <div className="be-view__label">Canvas colour · only for you</div>
+              <div className="be-canvas-presets be-view__swatches" role="radiogroup" aria-label="Canvas colour">
+                {CANVAS_PRESETS.map((p, i) => {
+                  const name = i === 0 ? "Theme (default)" : p.name;
+                  return (
+                    <button
+                      key={p.hex}
+                      type="button"
+                      role="radio"
+                      aria-checked={i === 0 ? canvas.isDefault : !canvas.isDefault && p.hex === canvas.canvasBg}
+                      aria-label={name}
+                      title={name}
+                      className={`be-canvas-preset ${i === 0 ? "be-canvas-preset--theme" : ""}`}
+                      style={i === 0 ? undefined : { background: p.hex }}
+                      onClick={() => (i === 0 ? canvas.resetCanvasBg() : canvas.setCanvasBg(p.hex))}
+                    />
+                  );
+                })}
+              </div>
+              {item("More colours…", undefined, onCanvasColour)}
+            </>
           )}
           <div className="be-view__label">bonk.io</div>
           {item("Preview in every size", prefs.preview, () => setPrefs({ ...prefs, preview: !prefs.preview }), keyFor("preview"), "menuitemcheckbox")}
