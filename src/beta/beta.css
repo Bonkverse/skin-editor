@@ -2717,3 +2717,93 @@ kbd {
 .be-app--phone .be-export__chips {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+
+/* Wear: the account's slots, with what's in each (WearDialog SlotPicker). */
+.be-slots {
+  display: grid;
+  gap: var(--bv-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.be-slots__legend {
+  margin-bottom: var(--bv-space-1);
+  padding: 0;
+  font-size: var(--bv-text-sm);
+}
+.be-slots__grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--bv-space-2);
+}
+.be-slot {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: var(--bv-space-2) 2px;
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius-sm);
+  font-size: var(--bv-text-xs);
+  cursor: pointer;
+  transition: border-color var(--bv-fade) var(--bv-ease-out), background var(--bv-fade) var(--bv-ease-out);
+}
+.be-slot:hover {
+  background: var(--bv-hover);
+}
+.be-slot:has(input:checked) {
+  border-color: var(--bv-link);
+  background: var(--bv-selected);
+}
+.be-slot:has(input:focus-visible) {
+  outline: 2px solid var(--bv-link);
+  outline-offset: 2px;
+}
+.be-slot input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.be-slot__thumb {
+  border-radius: 50%;
+}
+.be-slot__unknown {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  color: var(--bv-muted);
+  font-size: var(--bv-text-lg, 18px);
+}
+.be-slot__name {
+  font-weight: 600;
+}
+.be-slot__badge {
+  padding: 0 6px;
+  border: 1px solid var(--bv-link);
+  border-radius: var(--bv-radius-pill);
+  color: var(--bv-link);
+  font-size: 11px;
+}
+.be-slot__note {
+  color: var(--bv-muted);
+  font-size: 11px;
+}
+.be-slots fieldset:disabled .be-slot,
+.be-slots:disabled .be-slot {
+  cursor: default;
+  opacity: 0.7;
+}
+.be-slots__swap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bv-space-2);
+  align-items: center;
+  margin: 0;
+  color: var(--bv-muted);
+  font-size: var(--bv-text-sm);
+  animation: be-fade var(--bv-fade) var(--bv-ease-out);
+}
+.be-slots__swap .be-thumbimg {
+  border-radius: 50%;
+}
