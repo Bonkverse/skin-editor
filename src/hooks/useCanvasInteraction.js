@@ -87,8 +87,11 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       // the default keymap; the beta's can be changed (Shortcuts dialog).
       const hit = matchAction(e);
       if (!hit) return;
-      const { action, big } = hit;
+      perform(hit.action, hit.big, e);
+    }
 
+    // One action, from a key or (beta) a right-click menu: canvas._perform.
+    function perform(action, big, e) {
       const image = imageApiRef.current;
       if (action === "editImage") {
         if (!overlayRef.current.src) return;
@@ -183,6 +186,19 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       // isn't blocked by `shape` only referring to the first selected index.
       // Locked shapes are excluded — copying a locked shape's data is fine,
       // but conventionally locked = "don't touch", so we skip them.
+      // Beta only, like Select all: the current editor's keys stay as they were.
+      if (action === "cut") {
+        if (getHandleMode() !== "separate") return;
+        e.preventDefault();
+        const movable = selected.filter((i) => allShapes[i] && !allShapes[i].locked);
+        if (movable.length === 0) return;
+        clipboardRef.current = movable.map((i) => ({ ...allShapes[i] }));
+        commitShapesRef.current(allShapes.filter((_, i) => !movable.includes(i)));
+        clearSelectionRef.current();
+        toast(movable.length > 1 ? `${movable.length} shapes cut` : "Shape cut", { duration: 1600 });
+        return;
+      }
+
       if (action === "copy") {
         e.preventDefault();
         const copyable = selected.filter(i => allShapes[i] && !allShapes[i].locked);
@@ -226,7 +242,17 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
     }
 
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    const canvas = canvasRef.current;
+    if (canvas) {
+      canvas._perform = (action) => perform(action, false, { preventDefault() {} });
+      canvas._hasClipboard = () => !!clipboardRef.current?.length;
+    }
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      if (canvas) delete canvas._perform;
+    };
+    // canvasRef is a stable ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ── Mouse interaction ───────────────────────────────────────────
@@ -824,11 +850,62 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
 
     const noDrag = (e) => e.preventDefault();
 
+    // ── Right-click and long-press (beta context menus) ─────────
+    // What's under the pointer goes to canvas._onContextMenu (set by
+    // EditorCanvas): a shape (selected first, like Figma, unless it's already
+    // in the selection), the reference image, the ball or the space around.
+    function contextTarget(clientX, clientY) {
+      const world = toWorld(clientX, clientY);
+      const all = shapesRef.current;
+      const hit = hitTestShapes(world.x, world.y, all);
+      if (hit !== null) {
+        if (!selectedRef.current.includes(hit) && !all[hit].locked) setSelectedRef.current([hit]);
+        return { kind: "shape", index: hit, world };
+      }
+      if (getOverlayHit(world.x, world.y)) return { kind: "image", world };
+      const onBall = Math.hypot(world.x, world.y) <= BALL_RADIUS_PX;
+      return { kind: onBall ? "ball" : "space", world };
+    }
+    function onContextMenu(e) {
+      if (!canvas._onContextMenu) return;
+      e.preventDefault();
+      canvas._onContextMenu({ x: e.clientX, y: e.clientY, ...contextTarget(e.clientX, e.clientY) });
+    }
+    // Phones: a finger held still for LONG_PRESS_MS.
+    const LONG_PRESS_MS = 500;
+    let pressTimer = null;
+    function onTouchHold(e) {
+      if (e.pointerType !== "touch" || !e.isPrimary || !canvas._onContextMenu) return;
+      const x0 = e.clientX, y0 = e.clientY;
+      clearTimeout(pressTimer);
+      const cancel = () => {
+        clearTimeout(pressTimer);
+        window.removeEventListener("pointermove", moved);
+        window.removeEventListener("pointerup", cancel);
+        window.removeEventListener("pointercancel", cancel);
+      };
+      const moved = (ev) => Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8 && cancel();
+      window.addEventListener("pointermove", moved);
+      window.addEventListener("pointerup", cancel);
+      window.addEventListener("pointercancel", cancel);
+      pressTimer = setTimeout(() => {
+        cancel();
+        if (canvas._gesture) return;
+        navigator.vibrate?.(10);
+        canvas._onContextMenu({ x: x0, y: y0, ...contextTarget(x0, y0) });
+      }, LONG_PRESS_MS);
+    }
+    canvas.addEventListener("contextmenu", onContextMenu);
+    canvas.addEventListener("pointerdown", onTouchHold);
+
     canvas.addEventListener("pointerdown", onMouseDown);
     canvas.addEventListener("pointermove", onHover);
     canvas.addEventListener("dragstart", noDrag);
     return () => {
       canvas.removeEventListener("pointerdown", onMouseDown);
+      canvas.removeEventListener("contextmenu", onContextMenu);
+      canvas.removeEventListener("pointerdown", onTouchHold);
+      clearTimeout(pressTimer);
       canvas.removeEventListener("pointermove", onHover);
       canvas.removeEventListener("dragstart", noDrag);
     };

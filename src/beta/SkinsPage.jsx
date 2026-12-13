@@ -15,7 +15,8 @@ import SkinThumb from "./SkinThumb.jsx";
 import Toasts from "./Toasts.jsx";
 import Icon from "./Icon.jsx";
 import { api } from "./cloudApi.js";
-import { draftFields, readLink, writeLink } from "./cloud.js";
+import { draftFields, fromServer, readLink, writeLink } from "./cloud.js";
+import ContextMenu from "./ContextMenu.jsx";
 import { isEmptyDraft, readDraft } from "./draft.js";
 import { navigate } from "./route.js";
 import { ago } from "./when.js";
@@ -57,11 +58,19 @@ async function saveBrowserSkin(account) {
   if (up.ok) writeLink(account, { id: up.draft.id, rev: up.draft.rev, dirty: false });
 }
 
-function Card({ index, thumb, title, meta, badge, onOpen, menu, leaving, current }) {
+function Card({ index, thumb, title, meta, badge, onOpen, menu, leaving, current, onMenu, fresh }) {
   return (
     <li
-      className={`be-card ${leaving ? "be-card--leaving" : ""} ${current ? "be-card--current" : ""}`}
+      className={`be-card ${leaving ? "be-card--leaving" : ""} ${current ? "be-card--current" : ""} ${fresh ? "be-card--fresh" : ""}`}
       style={{ "--i": Math.min(index, 12) }}
+      // Right-click (or long-press on Android) for the card's actions.
+      onContextMenu={
+        onMenu &&
+        ((e) => {
+          e.preventDefault();
+          onMenu(e.clientX, e.clientY);
+        })
+      }
     >
       <button className="be-card__open" type="button" onClick={onOpen}>
         <span className="be-card__art">{thumb}</span>
@@ -150,6 +159,8 @@ export default function SkinsPage({ me }) {
   const [sort, setSort] = useState("edited");
   const [leaving, setLeaving] = useState(null); // id of a card collapsing
   const [opening, setOpening] = useState(null); // id of a card being opened
+  const [cmenu, setCmenu] = useState(null); // a card's right-click menu
+  const [fresh, setFresh] = useState(null); // id of a card just made (Duplicate)
   const current = account ? readLink(account)?.id : null;
   const local = useMemo(() => readDraft(), []);
 
@@ -181,6 +192,44 @@ export default function SkinsPage({ me }) {
       setLeaving(null);
     }, 200);
     toast(`Deleted “${draft.name}”`, { duration: 2600 });
+  }
+
+  async function duplicate(draft) {
+    const reply = await api.get(draft.id);
+    const state = reply.ok ? fromServer(reply.draft) : null;
+    if (!state) {
+      toast("Couldn't duplicate it. Try again.", { type: "error", duration: 3500 });
+      return;
+    }
+    const copy = { ...state, name: `Copy of ${state.name}`.slice(0, 40), published: null };
+    const made = await api.create(draftFields(copy, codeOf(copy)));
+    if (!made.ok) {
+      toast(made.error === "draft_limit" ? made.message : "Couldn't duplicate it. Try again.", { type: "error", duration: 4000 });
+      return;
+    }
+    setDrafts((list) => [made.draft, ...list]);
+    setFresh(made.draft.id);
+    toast(`Made “${made.draft.name}”`, { duration: 4000, action: { label: "Open", run: () => navigate({ view: "edit", draft: made.draft.id }) } });
+  }
+
+  function draftMenu(d) {
+    return [
+      { heading: d.name },
+      { label: "Open", run: () => open({ view: "edit", draft: d.id }, d.id) },
+      { label: "Version history", run: () => open({ view: "edit", draft: d.id, history: true }, d.id) },
+      { label: "Duplicate", run: () => duplicate(d) },
+      ...(d.published ? [{ label: "Open the published page", run: () => window.open(`${BONKVERSE_BASE_URL}/skins/detail/${d.published.id}`, "_blank", "noopener") }] : []),
+      "-",
+      {
+        label: "Delete…",
+        danger: true,
+        next: () => [
+          { text: `Delete “${d.name}” and its version history? This can't be undone.${d.published ? " The published skin stays on Bonkverse." : ""}` },
+          { label: "Delete", danger: true, run: () => remove(d) },
+          { label: "Keep it", run: () => {} },
+        ],
+      },
+    ];
   }
 
   function open(route, id) {
@@ -291,6 +340,8 @@ export default function SkinsPage({ me }) {
                     badge={d.published ? "Unpublished edits" : null}
                     onOpen={() => open({ view: "edit", draft: d.id }, d.id)}
                     menu={<DraftMenu draft={d} onDelete={remove} />}
+                    onMenu={(x, y) => setCmenu({ x, y, items: draftMenu(d) })}
+                    fresh={fresh === d.id}
                   />
                 ))}
             {drafts && inDrafts.length > 0 && shownDrafts.length === 0 && <li className="be-home__empty">No drafts called “{query}”.</li>}
@@ -310,6 +361,23 @@ export default function SkinsPage({ me }) {
                   title={s.name}
                   meta={`${said("Published", s.created_at)} · ▲ ${s.upvotes}`}
                   badge={s.unpublished_changes ? "Unpublished edits" : null}
+                  onMenu={(x, y) =>
+                    setCmenu({
+                      x,
+                      y,
+                      items: [
+                        { heading: s.name },
+                        {
+                          label: s.draft_id ? "Open its draft" : "Edit a copy",
+                          run: () =>
+                            s.draft_id
+                              ? open({ view: "edit", draft: s.draft_id }, `p${s.id}`)
+                              : open({ view: "edit", skin: encodeURIComponent(decodeURIComponent(s.skin_code)), published: s.id, name: s.name }, `p${s.id}`),
+                        },
+                        { label: "Open its page on Bonkverse", run: () => window.open(s.page_url, "_blank", "noopener") },
+                      ],
+                    })
+                  }
                   // Its draft, with its version history, if it has one;
                   // else a new draft from the published skin.
                   onOpen={() =>
@@ -335,6 +403,7 @@ export default function SkinsPage({ me }) {
           </p>
         )}
       </main>
+      {cmenu && <ContextMenu x={cmenu.x} y={cmenu.y} items={cmenu.items} onClose={() => setCmenu(null)} label="Skin actions" />}
       <Toasts />
     </div>
   );

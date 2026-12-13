@@ -15,6 +15,7 @@
 export const ACTIONS = [
   { id: "undo", label: "Undo", group: "Edit" },
   { id: "redo", label: "Redo", group: "Edit" },
+  { id: "cut", label: "Cut", group: "Edit", beta: true },
   { id: "copy", label: "Copy", group: "Edit" },
   { id: "paste", label: "Paste in place", group: "Edit" },
   { id: "duplicate", label: "Duplicate", group: "Edit" },
@@ -45,6 +46,7 @@ export const ACTION_IDS = ACTIONS.map((a) => a.id);
 const DEFAULT_KEYS = {
   undo: ["Ctrl+Z"],
   redo: ["Ctrl+Y", "Ctrl+Shift+Z"],
+  cut: ["Ctrl+X"],
   copy: ["Ctrl+C"],
   paste: ["Ctrl+V"],
   duplicate: ["Ctrl+D"],

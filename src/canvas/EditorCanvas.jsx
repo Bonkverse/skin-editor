@@ -10,8 +10,22 @@ import { useCanvasCameraControls } from "../hooks/useCanvasCameraControls";
 // between side panels).
 // handles: "combined" (one handle scales and rotates; the current editor) or
 // "separate" (corner handles scale, a handle above rotates, snapping; the beta).
-export default function EditorCanvas({ shapes, camera, overlay, baseColor, canvasBg, onActivateOverlay, fill = false, handles = "combined", ghost = null }) {
+// onContextMenu (beta): right-click or long-press, with what's under the
+// pointer ({ x, y, kind: "shape"|"image"|"ball"|"space", index?, world }).
+// actionsRef (beta): set to perform(action), the keyboard's actions
+// (copy, cut, paste, duplicate, delete…) for menus.
+export default function EditorCanvas({ shapes, camera, overlay, baseColor, canvasBg, onActivateOverlay, fill = false, handles = "combined", ghost = null, onContextMenu = null, actionsRef = null }) {
   const canvasRef = useRef(null);
+  useEffect(() => {
+    if (canvasRef.current) canvasRef.current._onContextMenu = onContextMenu;
+  }, [onContextMenu]);
+  useEffect(() => {
+    if (!actionsRef) return;
+    actionsRef.current = {
+      perform: (action) => canvasRef.current?._perform?.(action),
+      hasClipboard: () => !!canvasRef.current?._hasClipboard?.(),
+    };
+  }, [actionsRef]);
   useEffect(() => setHandleMode(handles), [handles]);
   // Beta: how the selection is drawn see-through (useCanvasRenderer).
   useEffect(() => {
