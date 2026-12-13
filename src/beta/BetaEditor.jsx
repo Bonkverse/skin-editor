@@ -27,7 +27,6 @@ import EditorCanvas from "../canvas/EditorCanvas";
 import { toast } from "../utils/toast";
 
 import SiteHeader from "./SiteHeader.jsx";
-import { useAccount } from "./useAccount.js";
 import Toolbar from "./Toolbar.jsx";
 import Shelf from "./Shelf.jsx";
 import Inspector from "./Inspector.jsx";
@@ -42,7 +41,11 @@ import { panelInsets, readLayout, togglePanels, writeLayout } from "./layoutPref
 import ViewMenu from "./ViewMenu.jsx";
 import WearDialog from "./WearDialog.jsx";
 import PublishDialog from "./PublishDialog.jsx";
-import SkinsDialog from "./SkinsDialog.jsx";
+import HistoryPanel from "./HistoryPanel.jsx";
+import { navigate, routeSearch } from "./route.js";
+import { toDraft } from "./draft.js";
+import { readLink } from "./cloud.js";
+import { clock } from "./when.js";
 import { useCloudDraft } from "./useCloudDraft.js";
 import { renderSkinToSVG } from "../engine/render/renderSkinToSVG.js";
 import NativePreview from "./NativePreview.jsx";
@@ -67,6 +70,20 @@ import {
 const HINTS_KEY = "bv-editor-hints";
 const NEW_SHAPE_SIZE = 0.25; // a new shape's longer side, as a share of the ball's width
 
+// The canvas, showing a version read-only: every change is dropped.
+const noop = () => {};
+function readOnlyShapes(list) {
+  const api = { shapes: list, selectedIndices: [] };
+  return new Proxy(api, { get: (t, k) => (k in t ? t[k] : noop) });
+}
+const NO_OVERLAY = {
+  overlay: { src: null, visible: false },
+  overlayMode: false,
+  setOverlay: noop,
+  toggleOverlayMode: noop,
+  setShowOverlayPanel: noop,
+};
+
 /**
  * The camera that fits the whole ball in a w × h canvas with some room,
  * centred in the space between floating panels (insets in screen px).
@@ -77,8 +94,7 @@ function fitCamera(w, h, insets = { left: 0, right: 0 }) {
   return { x: (insets.left - insets.right) / 2, y: 0, zoom };
 }
 
-export default function BetaEditor() {
-  const me = useAccount();
+export default function BetaEditor({ me, route = { view: "edit" } }) {
   const shapes = useShapesEditor();
   const camera = useCamera();
   // Editing the reference image starts with no shapes selected, so the
@@ -141,6 +157,11 @@ export default function BetaEditor() {
   // The published skin this one is linked to (after Publish), so the next
   // Publish can update it: { id, name } | null. Kept with the autosave.
   const [published, setPublished] = useState(null);
+  // Version history (HistoryPanel): open from the toolbar or ?history;
+  // `preview` is the version shown on the canvas, read-only.
+  const [historyOpen, setHistoryOpen] = useState(!!route.history);
+  const [preview, setPreview] = useState(null); // { number, data, name, created_at, label } | null
+  const [restoredFlash, setRestoredFlash] = useState(0);
 
   function show(draft) {
     skinName.setName(draft.name);
@@ -154,22 +175,32 @@ export default function BetaEditor() {
   useEffect(() => {
     if (!svgsReady) return;
     const saved = readDraft();
-    const code = new URLSearchParams(location.search).get("skin");
+    const code = route.skin ?? null;
     let opened = null;
+    if (route.isNew) opened = { name: DEFAULT_NAME, baseColor: DEFAULT_BASE, shapes: [], published: null };
     if (code) {
       try {
         const { baseColor: bc, shapes: fromLink } = skinToEditor(decodeSkinCode(code));
-        opened = { name: DEFAULT_NAME, baseColor: bc, shapes: fromLink };
+        // From your own published skin (the Skins page): Publish updates it.
+        opened = { name: DEFAULT_NAME, baseColor: bc, shapes: fromLink, published: route.published ? { id: route.published, name: "" } : null };
       } catch (err) {
         console.error("Couldn't open the skin in the link", err);
         toast("Couldn't open the skin in that link", { type: "error", duration: 3500 });
       }
-      // Drop ?skin= so a refresh shows the autosave, not the link again.
-      history.replaceState(null, "", location.pathname + location.hash);
     }
+    // A new skin or a link: this browser's skin is kept (as the previous
+    // skin: restored here, or saved to the account) unless the account has it.
+    const account = me?.user?.username;
+    const link = account ? readLink(account) : null;
     if (opened) {
-      if (!isEmptyDraft(saved) && !sameSkin(saved, opened)) writeDraft(saved, PREVIOUS_KEY);
+      if (!isEmptyDraft(saved) && !sameSkin(saved, opened) && (!link || link.dirty)) writeDraft(saved, PREVIOUS_KEY);
       show(opened);
+      // A refresh shows this skin (the autosave), not the link or a new one again.
+      history.replaceState(history.state, "", `${location.pathname}?edit${location.hash}`);
+    } else if (route.draft) {
+      // The account's copy is loaded by useCloudDraft; this browser's skin
+      // only if it's that draft.
+      if (saved && link?.id === route.draft) show(saved);
     } else if (saved) {
       show(saved);
     }
@@ -320,7 +351,7 @@ export default function BetaEditor() {
       if (hit.action === "save" || hit.action === "openSkins") {
         e.preventDefault();
         if (hit.action === "save") saveNowRef.current();
-        else setSkinsOpen(true);
+        else navigate({ view: "home" });
         return;
       }
       const t = document.activeElement;
@@ -401,19 +432,49 @@ export default function BetaEditor() {
     codeOf: (state) => encodeSkin(editorToSkin(visibleShapes(state.shapes), state.baseColor)),
     show,
     change: saved?.at,
+    want: route.draft ? { draft: route.draft } : route.isNew ? { isNew: true } : route.skin ? { skin: true } : null,
+    paused: !!preview,
     onPreviousUploaded: () => setPrevious(null),
   });
+  // The address follows the draft (?draft=12), so a refresh or a shared
+  // tab opens it; no Back step, no remount.
+  useEffect(() => {
+    if (!cloud.draftId) return;
+    const search = routeSearch({ view: "edit", draft: cloud.draftId, history: historyOpen });
+    if (location.search !== search) history.replaceState(history.state, "", `${location.pathname}${search}${location.hash}`);
+  }, [cloud.draftId, historyOpen]);
   const cloudPush = cloud.push;
   useEffect(() => {
     if (!publishedNow.current) return;
     publishedNow.current = false;
     cloudPush("publish");
   }, [published, cloudPush]);
-  const [skinsOpen, setSkinsOpen] = useState(false);
-  const newSkin = useCallback(
-    () => cloud.startNew({ name: DEFAULT_NAME, baseColor: DEFAULT_BASE, shapes: [], published: null }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cloud.startNew]
+  // Restoring a version (HistoryPanel): what's there now is kept first,
+  // and the toast can put it back.
+  const cloudRestore = cloud.restore;
+  const restoreVersion = useCallback(
+    async (version) => {
+      const before = await cloudRestore(version.data, version.name);
+      setPreview(null);
+      setHistoryOpen(false);
+      if (!before) {
+        toast("Couldn't restore that version.", { type: "error", duration: 3500 });
+        return;
+      }
+      setRestoredFlash((n) => n + 1);
+      toast(`Restored ${version.label ? `“${version.label}”` : `the version from ${clock(version.created_at)}`}`, {
+        type: "success",
+        action: {
+          label: "Undo",
+          run: async () => {
+            await cloudRestore(toDraft(before), before.name);
+            setRestoredFlash((n) => n + 1);
+            toast("Back to how it was", { duration: 2200 });
+          },
+        },
+      });
+    },
+    [cloudRestore]
   );
   // Ctrl+S: keep a version now (signed in), or say where the skin is kept.
   const saveNow = useCallback(async () => {
@@ -422,11 +483,59 @@ export default function BetaEditor() {
       return;
     }
     const reply = await cloudPush("save");
-    if (reply?.ok) toast(reply.version ? `Saved · version ${reply.version.number}` : "Saved", { type: "success", duration: 1800 });
+    if (reply?.ok)
+      toast("Saved a version", {
+        type: "success",
+        action: { label: "History", run: () => setHistoryOpen(true) },
+        duration: 3500,
+      });
+    else if (reply) toast("Couldn't save to your account. It's kept in this browser.", { type: "error", duration: 4000 });
   }, [me, cloudPush]);
   const saveNowRef = useRef(saveNow);
   saveNowRef.current = saveNow;
   const overLimit = count > BONK_MAX_LAYERS;
+
+  // Back to the Skins page: the skin is saved first (signed in).
+  const goHome = useCallback(async () => {
+    if (me?.user && cloud.status !== "off") await cloudPush();
+    navigate({ view: "home" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me, cloudPush]);
+
+  // A version shown read-only: a shapes API whose changes go nowhere.
+  const previewShapes = useMemo(() => (preview ? readOnlyShapes(preview.data.shapes) : null), [preview]);
+  useEffect(() => {
+    if (preview) warmRasterCache(preview.data.shapes, svgCache);
+  }, [preview]);
+  // While a version is shown, keys don't edit the skin; Esc goes back.
+  useEffect(() => {
+    if (!historyOpen) return;
+    function onKey(e) {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        if (preview) setPreview(null);
+        else setHistoryOpen(false);
+      } else if (preview && !["Tab", "ArrowUp", "ArrowDown", "Enter", " "].includes(e.key)) e.stopPropagation();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [historyOpen, preview]);
+  useEffect(() => {
+    if (!historyOpen) setPreview(null);
+  }, [historyOpen]);
+
+  const historyPanel = (
+    <HistoryPanel
+      draftId={cloud.draftId}
+      signedIn={!!me?.user}
+      versionTick={cloud.versionTick}
+      current={latest.current}
+      selected={preview}
+      onSelect={setPreview}
+      onRestore={restoreVersion}
+      onClose={() => setHistoryOpen(false)}
+    />
+  );
 
   // The canvas and its overlays; the same on desktop and phones.
   const stage = (
@@ -472,16 +581,43 @@ export default function BetaEditor() {
 
         <div className="be-stage__canvas" ref={stageRef}>
           {!svgsReady && <div className="be-loading">Loading shapes…</div>}
-          <EditorCanvas
-            shapes={shapes}
-            camera={camera}
-            overlay={overlay}
-            baseColor={baseColor}
-            canvasBg="transparent"
-            fill
-            handles="separate"
-            ghost={ghost}
-          />
+          {preview ? (
+            <EditorCanvas
+              key="preview"
+              shapes={previewShapes}
+              camera={camera}
+              overlay={NO_OVERLAY}
+              baseColor={preview.data.baseColor}
+              canvasBg="transparent"
+              fill
+              handles="separate"
+            />
+          ) : (
+            <EditorCanvas
+              key={`live${restoredFlash}`}
+              shapes={shapes}
+              camera={camera}
+              overlay={overlay}
+              baseColor={baseColor}
+              canvasBg="transparent"
+              fill
+              handles="separate"
+              ghost={ghost}
+            />
+          )}
+          {preview && (
+            <div className="be-preview-banner" role="status">
+              <span>
+                Viewing {preview.label ? <b>“{preview.label}”</b> : "the version"} from <b>{clock(preview.created_at)}</b>. Your skin is unchanged.
+              </span>
+              <button className="bv-btn bv-btn--primary be-btn--sm" type="button" onClick={() => restoreVersion(preview)}>
+                Restore this version
+              </button>
+              <button className="bv-btn be-btn--sm" type="button" onClick={() => setPreview(null)}>
+                Back to the current one
+              </button>
+            </div>
+          )}
         </div>
 
         {!phone && prefs.preview && svgsReady && (
@@ -504,7 +640,7 @@ export default function BetaEditor() {
   return (
     <div className={`be-app ${phone ? "be-app--phone" : ""}`}>
       <SiteHeader me={me} />
-      <Toolbar shapes={shapes} buildCode={buildCode} skinName={skinName} report={report} saved={saved} compact={phone} onWear={openWear} onPublish={openPublish} onSkins={() => setSkinsOpen(true)} cloud={cloud.status} keymap={keymap} />
+      <Toolbar shapes={shapes} buildCode={buildCode} skinName={skinName} report={report} saved={saved} compact={phone} onWear={openWear} onPublish={openPublish} onSkins={goHome} onHistory={() => setHistoryOpen(!historyOpen)} historyOpen={historyOpen} cloud={cloud.status} lastSaved={cloud.lastSaved} keymap={keymap} />
       {cloud.status === "conflict" && cloud.conflict && (
         <div className="be-notice be-notice--warn" role="alert">
           <span>
@@ -579,7 +715,9 @@ export default function BetaEditor() {
             updatePersonal={updatePersonal}
           />
           {stage}
-          {prefs.side ? (
+          {historyOpen ? (
+            historyPanel
+          ) : prefs.side ? (
             <aside className="be-side" aria-label="Selected shape and layers">
               <button
                 className="bv-btn bv-btn--icon bv-btn--ghost be-side__hide"
@@ -627,16 +765,7 @@ export default function BetaEditor() {
         />
       )}
       {shortcutsOpen && <ShortcutsDialog prefs={keyPrefs} setPrefs={setKeyPrefs} onClose={() => setShortcutsOpen(false)} />}
-      {skinsOpen && (
-        <SkinsDialog
-          me={me}
-          currentId={cloud.draftId}
-          onOpen={cloud.open}
-          onNew={newSkin}
-          onRestore={cloud.restore}
-          onClose={() => setSkinsOpen(false)}
-        />
-      )}
+      {phone && historyOpen && <div className="be-history-sheet">{historyPanel}</div>}
       {publishOpen && (
         <PublishDialog
           me={me}

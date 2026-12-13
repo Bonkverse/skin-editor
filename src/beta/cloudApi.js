@@ -10,4 +10,6 @@ export const api = {
   remove: (id, onAuth) => apiPost(`/api/drafts/${id}/delete/`, new URLSearchParams(), { onAuth }),
   versions: (id, onAuth) => apiGet(`/api/drafts/${id}/versions/`, { onAuth }),
   version: (id, n, onAuth) => apiGet(`/api/drafts/${id}/versions/${n}/`, { onAuth }),
+  nameVersion: (id, n, label, onAuth) => apiPost(`/api/drafts/${id}/versions/${n}/`, new URLSearchParams({ label }), { onAuth }),
+  published: (onAuth) => apiGet("/api/my-skins/", { onAuth }),
 };

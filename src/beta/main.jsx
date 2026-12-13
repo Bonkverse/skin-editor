@@ -9,10 +9,10 @@ import "@bonkverse/ui/components.css";
 import "@bonkverse/ui/seasons.css";
 import "@bonkverse/ui/ui.js";
 import "./beta.css";
-import BetaEditor from "./BetaEditor.jsx";
+import BetaApp from "./BetaApp.jsx";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <BetaEditor />
+    <BetaApp />
   </StrictMode>
 );
