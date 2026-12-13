@@ -9,17 +9,24 @@
 //   ?edit                   the editor, on this browser's skin (signed out)
 //   ?skin=<code>[&published=<id>&name=<name>]   the editor, on that skin
 //                           (links; your published skin from the Skins page)
+//   ?skin=<code>&from=<id>  ... opened from Bonkverse skin <id> (its page's
+//                           "Edit in beta", or the Open box): remix credit
+//   ?skin=<code>&bl=<link>  ... opened from a BonkLeagues link (credit)
 
 /** The route for a query string. */
 export function parseRoute(search) {
   const q = new URLSearchParams(search);
   if (q.has("skin")) {
     const published = Number(q.get("published"));
+    const from = Number(q.get("from"));
+    const bl = q.get("bl") || "";
     return {
       view: "edit",
       skin: q.get("skin"),
       published: Number.isInteger(published) && published > 0 ? published : null,
       name: (q.get("name") || "").slice(0, 100) || null,
+      from: Number.isInteger(from) && from > 0 ? from : null,
+      bl: /^https:\/\/bonkleagues\.io\//.test(bl) ? bl.slice(0, 500) : null,
     };
   }
   const draft = Number(q.get("draft"));
@@ -33,7 +40,11 @@ export function parseRoute(search) {
 export function routeSearch(route) {
   if (route.view === "home") return "";
   if (route.skin)
-    return `?skin=${route.skin}${route.published ? `&published=${route.published}` : ""}${route.name ? `&name=${encodeURIComponent(route.name)}` : ""}`;
+    return (
+      `?skin=${encodeURIComponent(route.skin)}${route.published ? `&published=${route.published}` : ""}` +
+      `${route.name ? `&name=${encodeURIComponent(route.name)}` : ""}` +
+      `${route.from ? `&from=${route.from}` : ""}${route.bl ? `&bl=${encodeURIComponent(route.bl)}` : ""}`
+    );
   if (route.draft) return `?draft=${route.draft}${route.history ? "&history" : ""}`;
   if (route.isNew) return "?new";
   return "?edit";

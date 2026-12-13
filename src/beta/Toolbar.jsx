@@ -5,6 +5,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { toast } from "../utils/toast";
 import Icon from "./Icon.jsx";
 import { keyFor } from "../keymap.js";
+import { originText } from "./draft.js";
 
 // quiet: the button itself says "Copied" (desktop), so no toast.
 async function copy(text, what, quiet = false) {
@@ -80,6 +81,7 @@ function UndoRedo({ shapes, keymap }) {
 // cloud: the account copy's status (useCloudDraft); "off" when signed out.
 const CLOUD = {
   loading: ["Opening…", "Getting this skin from your Bonkverse account."],
+  fresh: ["Not saved yet", "It's saved to your account when you change something."],
   saving: ["Saving…", "Saving to your Bonkverse account."],
   saved: ["Saved to your account", "In your Bonkverse account and this browser. Ctrl+S keeps a version to go back to."],
   offline: ["Saved in this browser", "Couldn't reach Bonkverse: it's kept here and saved to your account when it can."],
@@ -177,7 +179,19 @@ function withKey(text, action, sep = null, km) {
   return sep ? `${text}${sep}${k}` : `${text} (${k})`;
 }
 
-export default function Toolbar({ shapes, buildCode, skinName, report, saved, compact = false, onWear, onPublish, onSkins, onHistory, historyOpen, cloud, lastSaved, keymap }) {
+// A skin made from someone else's says so (RFC-0005 2C): the credit its
+// published skin gets.
+function RemixChip({ origin }) {
+  if (!origin) return null;
+  return (
+    <span className="be-remix-chip" title={`${originText(origin)}. Credited on its page when you publish; it can't be removed.`}>
+      <Icon name="fork" size={14} />
+      <span className="be-remix-chip__text">{originText(origin)}</span>
+    </span>
+  );
+}
+
+export default function Toolbar({ shapes, buildCode, skinName, report, saved, compact = false, onWear, onPublish, onExport, onSkins, onHistory, historyOpen, cloud, lastSaved, keymap, origin = null }) {
   const empty = shapes.shapes.every((s) => s.hidden); // nothing would go into the skin
   const issues = report && !report.ok;
   // Wear refuses skins bonk would change or show only as the base colour
@@ -220,6 +234,7 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
             ["Version history", onHistory, false],
             ["Copy code", copyCode, empty],
             ["Copy link", copyLink, empty],
+            ["Export an image…", onExport, empty],
             [wearBlock ? "Wear (not wearable: see Layers)" : "Wear", onWear, empty || !!wearBlock],
             ["Publish", onPublish, empty],
           ]}
@@ -227,6 +242,7 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
         <div className="be-toolbar__status">
           <span className="be-badge">Beta</span>
           <SaveStatus saved={saved} cloud={cloud} lastSaved={lastSaved} />
+          <RemixChip origin={origin} />
           {issues && <span className="be-warn">Some shapes will change in bonk.io</span>}
           {hiddenNote}
         </div>
@@ -250,6 +266,7 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
       </label>
       <span className="be-badge">Beta</span>
       <SaveStatus saved={saved} cloud={cloud} lastSaved={lastSaved} />
+      <RemixChip origin={origin} />
 
       <span className="be-divider" aria-hidden="true"></span>
       <UndoRedo shapes={shapes} keymap={keymap} />
@@ -266,6 +283,9 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
         )}
         <CopyButton label="Copy code" run={() => copyCode(true)} disabled={empty} title={why("Copy the skin code, to paste into a bot or another editor")} />
         <CopyButton label="Copy link" run={() => copyLink(true)} disabled={empty} title={why("A link that opens this skin in the Bonkverse skin editor")} />
+        <button className="bv-btn" type="button" disabled={empty} onClick={onExport} title={why("Download it as a PNG or SVG, team colours too")}>
+          Export
+        </button>
         <button
           className="bv-btn"
           type="button"

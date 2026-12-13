@@ -55,16 +55,39 @@ function readPublished(p) {
   return { id: p.id, name: typeof p.name === "string" ? p.name.slice(0, 100) : "" };
 }
 
+/**
+ * Where a skin opened from someone else's started (RFC-0005 2C): remix
+ * credit. { skin: id, name, creator } for a Bonkverse skin, or
+ * { link, name, creator } for a BonkLeagues one; null otherwise.
+ */
+export function readOrigin(o) {
+  if (!o || typeof o !== "object") return null;
+  const text = (v) => (typeof v === "string" ? v.slice(0, 100) : "");
+  if (Number.isInteger(o.skin) && o.skin > 0) return { skin: o.skin, name: text(o.name), creator: text(o.creator) };
+  if (typeof o.link === "string" && /^https:\/\/bonkleagues\.io\//.test(o.link) && o.link.length <= 500)
+    return { link: o.link, name: text(o.name), creator: text(o.creator) };
+  return null;
+}
+
+/** "Remix of “Name” by Creator" (on BonkLeagues), for an origin. */
+export function originText(o) {
+  if (!o) return "";
+  const name = o.name ? `“${o.name}”` : "a skin";
+  return `Remix of ${name}${o.creator ? ` by ${o.creator}` : ""}${o.link ? " on BonkLeagues" : ""}`;
+}
+
 /** Editor state → what's stored. */
-export function toDraft({ name, baseColor, shapes, published = null }) {
+export function toDraft({ name, baseColor, shapes, published = null, origin = null }) {
   const out = { v: VERSION, name, baseColor, shapes: shapes.map(keepShape) };
   const link = readPublished(published);
   if (link) out.published = link;
+  const from = readOrigin(origin);
+  if (from) out.origin = from;
   return out;
 }
 
 /**
- * A stored value → { name, baseColor, shapes, published }, or null if there's nothing
+ * A stored value → { name, baseColor, shapes, published, origin }, or null if there's nothing
  * usable. Bad shapes are dropped and the rest kept.
  */
 export function parseDraft(raw) {
@@ -81,6 +104,7 @@ export function parseDraft(raw) {
     baseColor: typeof data.baseColor === "string" && HEX.test(data.baseColor) ? data.baseColor.toLowerCase() : DEFAULT_BASE,
     shapes: data.shapes.slice(0, MAX_IMPORT_LAYERS).map(readShape).filter(Boolean),
     published: readPublished(data.published),
+    origin: readOrigin(data.origin),
   };
 }
 

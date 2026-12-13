@@ -33,11 +33,17 @@ test("what's sent: the draft, its name, the code and the published link", () => 
   assert.equal(body.get("skin_code"), "CODE");
   assert.equal(body.get("published"), "9");
   assert.equal(draftFields({ ...state, published: null }, "").get("published"), null);
+  // Remix credit goes as its own field, not inside the data.
+  const remix = draftFields({ ...state, origin: { skin: 3, name: "A", creator: "B" } }, "");
+  assert.deepEqual(JSON.parse(remix.get("origin")), { skin: 3, name: "A", creator: "B" });
+  assert.equal(JSON.parse(remix.get("data")).origin, undefined);
+  assert.equal(draftFields(state, "").get("origin"), null);
 });
 
 test("what comes back becomes editor state; junk doesn't", () => {
   const server = { id: 4, rev: 3, name: "Fire v2", published: { id: 9, name: "Fire" }, data: { v: 1, name: "old", baseColor: "#448aff", shapes: [shape] } };
-  assert.deepEqual(fromServer(server), { name: "Fire v2", baseColor: "#448aff", shapes: [shape], published: { id: 9, name: "Fire" } });
+  assert.deepEqual(fromServer(server), { name: "Fire v2", baseColor: "#448aff", shapes: [shape], published: { id: 9, name: "Fire" }, origin: null });
+  assert.deepEqual(fromServer({ ...server, origin: { skin: 3, name: "A", creator: "B" } }).origin, { skin: 3, name: "A", creator: "B" });
   assert.equal(fromServer({ data: { v: 9 } }), null);
   assert.equal(fromServer(null), null);
 });
@@ -59,4 +65,15 @@ test("opening signed in: create, push, take theirs, or ask", () => {
   assert.deepEqual(decideOnOpen({ link: { id: 4, rev: 3, dirty: true }, server, hasWork: true }), { do: "conflict", draft: server });
   // The draft was deleted elsewhere: this browser's skin becomes a new one.
   assert.deepEqual(decideOnOpen({ link: { id: 4, rev: 3, dirty: true }, server: null, hasWork: true }), { do: "create" });
+});
+
+test("an opened skin stays untouched until its shapes or colour change", async () => {
+  const { markFresh, isUntouched } = await import("../src/beta/cloud.js");
+  const mem = new Map();
+  const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
+  markFresh(state, storage);
+  assert.equal(isUntouched({ ...state, name: "Renamed by the lookup", origin: { skin: 3 } }, storage), true);
+  assert.equal(isUntouched({ ...state, shapes: [{ ...shape, x: 9 }] }, storage), false);
+  markFresh(null, storage);
+  assert.equal(isUntouched(state, storage), false);
 });
