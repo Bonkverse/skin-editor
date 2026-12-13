@@ -17,7 +17,7 @@ import { BALL_RADIUS_PX } from "../engine/bonk/constants.js";
 import { editorToSkin } from "../engine/bonk/convert.js";
 import { nativeSkinIssues } from "../engine/bonk/native.js";
 import { encodeSkin } from "../engine/bonk/encodeSkin.js";
-import { visibleShapes } from "../engine/layers.js";
+import { visibleShapes, toFront, toBack } from "../engine/layers.js";
 
 import { useShapesEditor } from "../hooks/useShapesEditor";
 import { useCamera } from "../hooks/useCamera";
@@ -35,7 +35,9 @@ import Toasts from "./Toasts.jsx";
 import PhoneSheet from "./PhoneSheet.jsx";
 import QuickAdd from "./QuickAdd.jsx";
 import { readRecent, pushRecent, readSet, writeSet } from "./shelfPrefs.js";
-import { readPersonal, writePersonal } from "./personal.js";
+import { readPersonal, writePersonal, displayName } from "./personal.js";
+import ContextMenu, { RenamePopover } from "./ContextMenu.jsx";
+import { imageMenu, shapeMenu, viewMenu } from "./canvasMenus.js";
 import { useMediaQuery } from "./useMediaQuery.js";
 import { panelInsets, readLayout, togglePanels, writeLayout } from "./layoutPrefs.js";
 import ViewMenu from "./ViewMenu.jsx";
@@ -504,6 +506,169 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
   saveNowRef.current = saveNow;
   const overLimit = count > BONK_MAX_LAYERS;
 
+  // ── Right-click menus (owner, 2026-12-13; canvasMenus.js) ──────────
+  // The canvas reports what was right-clicked (or long-pressed); Layers rows
+  // open the same shape menu. Built when opened, from the live state.
+  const canvasActions = useRef(null);
+  const copiedColour = useRef(null);
+  const [menu, setMenu] = useState(null); // { x, y, items, label }
+  const [renaming, setRenaming] = useState(null); // { x, y, index, value }
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const menus = useRef(null);
+  menus.current = {
+    shape(x, y, index) {
+      const api = shapesLive.current;
+      const targets = api.selectedIndices.includes(index) ? api.selectedIndices : [index];
+      const list = targets.map((i) => api.shapes[i]).filter(Boolean);
+      if (!list.length) return;
+      const names = list.map((sh) => sh.label || displayName(sh.id, personal));
+      const apply = (change, message) => {
+        api.changeShapes((prev) => prev.map((sh, i) => (targets.includes(i) ? { ...sh, ...change(sh) } : sh)), { commit: true });
+        if (message) toast(message, { duration: 1600 });
+      };
+      const setFlag = (key, value) => {
+        apply(() => ({ [key]: value }));
+        if (value) api.setSelectedIndices(api.selectedIndices.filter((i) => !targets.includes(i)));
+        const what = targets.length > 1 ? `${targets.length} shapes` : `“${names[0]}”`;
+        toast(`${value ? (key === "hidden" ? "Hid" : "Locked") : key === "hidden" ? "Showing" : "Unlocked"} ${what}`, {
+          duration: 3000,
+          action: { label: "Undo", run: () => apply(() => ({ [key]: !value })) },
+        });
+      };
+      const perform = (a) => canvasActions.current?.perform(a);
+      const sizeFor = (sh) => {
+        const meta = svgCache.get(sh.id);
+        const longest = meta ? Math.max(meta.w, meta.h) : 100;
+        return Math.round(((NEW_SHAPE_SIZE * 2 * BALL_RADIUS_PX) / longest) * 100) / 100;
+      };
+      const all = (key) => list.every((sh) => !!sh[key]);
+      setMenu({
+        x,
+        y,
+        label: `Actions for ${names[0]}`,
+        items: shapeMenu({
+          names,
+          locked: all("locked"),
+          hidden: all("hidden"),
+          single: targets.length === 1,
+          atTop: targets[0] === api.shapes.length - 1,
+          atBottom: targets[0] === 0,
+          key: (a) => keyFor(a, keymapRef.current),
+          hasClipboard: !!canvasActions.current?.hasClipboard(),
+          copiedColour: copiedColour.current,
+          do: {
+            cut: () => perform("cut"),
+            copy: () => perform("copy"),
+            paste: () => perform("paste"),
+            duplicate: () => perform("duplicate"),
+            remove: () => perform("delete"),
+            toFront: () => api.applyOrder(toFront(api.shapes, targets)),
+            toBack: () => api.applyOrder(toBack(api.shapes, targets)),
+            forward: () => api.moveShapeUp(targets[0]),
+            backward: () => api.moveShapeDown(targets[0]),
+            flipX: () => apply((sh) => ({ flipX: !sh.flipX })),
+            flipY: () => apply((sh) => ({ flipY: !sh.flipY })),
+            rotate90: () => apply((sh) => ({ angle: sh.angle + Math.PI / 2 })),
+            resetRotation: () => apply(() => ({ angle: 0 }), "Rotation reset"),
+            resetSize: () => apply((sh) => ({ scale: sizeFor(sh) }), "Size reset"),
+            toggleHidden: () => setFlag("hidden", !all("hidden")),
+            toggleLocked: () => setFlag("locked", !all("locked")),
+            rename: () => setRenaming({ x, y, index: targets[0], value: list[0].label ?? "" }),
+            copyColour: () => {
+              copiedColour.current = list[0].color;
+              navigator.clipboard?.writeText(list[0].color.toUpperCase()).catch(() => {});
+              toast(`Colour ${list[0].color.toUpperCase()} copied`, { duration: 1800 });
+            },
+            pasteColour: () => apply(() => ({ color: copiedColour.current }), `Colour ${copiedColour.current?.toUpperCase()} pasted`),
+          },
+        }),
+      });
+    },
+    view(x, y, onBall) {
+      const ov = overlay.overlay;
+      const zoomBy = (k) => {
+        const c = camera.cameraRef.current;
+        camera.setCamera({ ...c, zoom: Math.min(8, Math.max(0.2, c.zoom * k)) });
+      };
+      setMenu({
+        x,
+        y,
+        label: "View",
+        items: viewMenu({
+          onBall,
+          hasImage: !!ov.src,
+          imageVisible: ov.visible,
+          panelsOpen: prefsRef.current.shapes || prefsRef.current.side,
+          previewOpen: prefsRef.current.preview,
+          key: (a) => keyFor(a, keymapRef.current),
+          do: {
+            fit,
+            zoomIn: () => zoomBy(1.25),
+            zoomOut: () => zoomBy(0.8),
+            zoom100: () => camera.setCamera({ ...camera.cameraRef.current, zoom: 1 }),
+            baseColour: () => {
+              shapesLive.current.clearSelection();
+              if (!phone) setSideOpen(true);
+              // Point at the picker: a short pulse where it is.
+              requestAnimationFrame(() => {
+                const picker = document.querySelector(".be-side .be-inspector, .be-sheet .be-inspector");
+                picker?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                picker?.animate?.([{ boxShadow: "0 0 0 0 var(--bv-action)" }, { boxShadow: "0 0 0 3px var(--bv-action)" }, { boxShadow: "0 0 0 0 var(--bv-action)" }], { duration: 700 });
+              });
+            },
+            addImage: () => {
+              const input = document.createElement("input");
+              input.type = "file";
+              input.accept = "image/*";
+              input.onchange = () => input.files[0] && overlay.addFile(input.files[0]);
+              input.click();
+            },
+            editImage: () => overlay.startEditing(),
+            toggleImage: () => overlay.update({ visible: !ov.visible }),
+            togglePanels: () => setPrefs(togglePanels(prefsRef.current)),
+            togglePreview: () => setPrefs({ ...prefsRef.current, preview: !prefsRef.current.preview }),
+          },
+        }),
+      });
+    },
+    image(x, y) {
+      const ov = overlay.overlay;
+      setMenu({
+        x,
+        y,
+        label: "Reference image",
+        items: imageMenu({
+          visible: ov.visible,
+          behind: !!ov.behind,
+          key: (a) => keyFor(a, keymapRef.current),
+          do: {
+            edit: () => overlay.startEditing(),
+            toggle: () => overlay.update({ visible: !ov.visible }),
+            fit: () => overlay.fit(),
+            toggleBehind: () => {
+              overlay.update({ behind: !ov.behind });
+              toast(ov.behind ? "The image is in front of the shapes" : "The image is behind the shapes", { duration: 1800 });
+            },
+            remove: () => {
+              overlay.remove();
+              toast("Reference image removed", { duration: 2000 });
+            },
+          },
+        }),
+      });
+    },
+  };
+  const onCanvasMenu = useCallback((p) => {
+    if (p.kind === "shape") menus.current.shape(p.x, p.y, p.index);
+    else if (p.kind === "image") menus.current.image(p.x, p.y);
+    else menus.current.view(p.x, p.y, p.kind === "ball");
+  }, []);
+  const onRowMenu = useCallback((e, index) => {
+    const api = shapesLive.current;
+    if (!api.selectedIndices.includes(index) && !api.shapes[index]?.locked && !api.shapes[index]?.hidden) api.setSelectedIndices([index]);
+    menus.current.shape(e.clientX, e.clientY, index);
+  }, []);
+
   // Back to the Skins page: the skin is saved first (signed in).
   const goHome = useCallback(async () => {
     if (me?.user && cloud.status !== "off") await cloudPush();
@@ -604,6 +769,8 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
           ) : (
             <EditorCanvas
               key={`live${restoredFlash}`}
+              onContextMenu={onCanvasMenu}
+              actionsRef={canvasActions}
               shapes={shapes}
               camera={camera}
               overlay={overlay}
@@ -697,7 +864,7 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
                 updatePersonal={updatePersonal}
               />
             }
-            layers={<Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} image={overlay} />}
+            layers={<Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} image={overlay} onRowMenu={onRowMenu} />}
             edit={<Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} image={overlay} />}
           />
         </div>
@@ -738,7 +905,7 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
                 <Icon name="panelRight" />
               </button>
               <Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} image={overlay} />
-              <Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} image={overlay} />
+              <Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} image={overlay} onRowMenu={onRowMenu} />
             </aside>
           ) : (
             <div className="be-side be-side--closed">
@@ -770,6 +937,21 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
           onClose={() => {
             setTourOpen(false);
             setTourWanted(false);
+          }}
+        />
+      )}
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} label={menu.label} onClose={closeMenu} />}
+      {renaming && (
+        <RenamePopover
+          x={renaming.x}
+          y={renaming.y}
+          value={renaming.value}
+          label="Name this layer"
+          placeholder="e.g. left eye"
+          onClose={() => setRenaming(null)}
+          onSave={(label) => {
+            shapesLive.current.updateShape(renaming.index, { label: label || undefined });
+            toast(label ? `Named it “${label}”` : "Name removed", { duration: 1800 });
           }}
         />
       )}

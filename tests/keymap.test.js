@@ -61,7 +61,9 @@ test("the default keymap does what the editor's keys always did", () => {
   assert.equal(m("\\").action, "togglePanels");
   assert.equal(m("p").action, "preview");
   assert.equal(m("k"), null);
-  assert.equal(m("x", { ctrlKey: true }), null);
+  // Ctrl+X is Cut, which only the beta does (the current editor ignores it).
+  assert.equal(m("x", { ctrlKey: true }).action, "cut");
+  assert.equal(m("x", { altKey: true }), null);
 });
 
 test("normalizing saved combos", () => {

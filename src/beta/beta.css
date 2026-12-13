@@ -2212,3 +2212,121 @@ kbd {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ════ Right-click menus (ContextMenu.jsx) ═════════════════════════════ */
+@keyframes be-menu-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.be-cmenu {
+  position: fixed;
+  z-index: 120;
+  display: grid;
+  min-width: 220px;
+  max-width: 300px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: var(--bv-space-1);
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius);
+  background: var(--bv-card);
+  box-shadow: var(--bv-card-shadow);
+  animation: be-menu-in 120ms var(--bv-ease-out);
+}
+.be-cmenu--form {
+  gap: var(--bv-space-2);
+  width: 260px;
+  padding: var(--bv-space-3);
+}
+.be-cmenu__heading {
+  overflow: hidden;
+  padding: var(--bv-space-1) var(--bv-space-2);
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.be-cmenu__text {
+  margin: 0;
+  padding: var(--bv-space-1) var(--bv-space-2) var(--bv-space-2);
+  font-size: var(--bv-text-sm);
+}
+.be-cmenu__divider {
+  height: 1px;
+  margin: var(--bv-space-1) 0;
+  background: var(--bv-divider);
+}
+.be-cmenu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--bv-space-2);
+  min-height: 30px;
+  padding: 0 var(--bv-space-2);
+  border: 0;
+  border-radius: var(--bv-radius-sm);
+  background: none;
+  color: var(--bv-text);
+  font: inherit;
+  font-size: var(--bv-text-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--bv-press);
+}
+.be-cmenu__item:hover,
+.be-cmenu__item:focus-visible {
+  outline: none;
+  background: var(--bv-hover);
+}
+.be-cmenu__item:active {
+  background: var(--bv-selected);
+}
+.be-cmenu__item--danger {
+  color: var(--bv-danger);
+}
+.be-cmenu__item[aria-disabled="true"] {
+  color: var(--bv-muted);
+  cursor: default;
+}
+.be-cmenu__item[aria-disabled="true"]:hover {
+  background: none;
+}
+.be-cmenu__label {
+  flex: 1;
+}
+.be-cmenu__hint,
+.be-cmenu__why {
+  color: var(--bv-muted);
+  font-family: inherit;
+  font-size: var(--bv-text-xs);
+  font-weight: 400;
+}
+.be-cmenu__swatch {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--bv-divider);
+  border-radius: 3px;
+}
+.be-cmenu__more {
+  color: var(--bv-muted);
+}
+.be-layer__shape {
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+}
+/* Phones: bigger rows for fingers. */
+.be-app--phone .be-cmenu__item {
+  min-height: 44px;
+}
+/* A card just made (Duplicate) glows once, so it's found. */
+@keyframes be-glow {
+  0% { box-shadow: 0 0 0 0 var(--bv-action); }
+  40% { box-shadow: 0 0 0 3px var(--bv-action); }
+  100% { box-shadow: 0 0 0 0 var(--bv-action); }
+}
+.be-card--fresh {
+  animation: be-rise var(--bv-enter) var(--bv-ease-out) both, be-glow 900ms var(--bv-ease-out) 150ms;
+}
+/* Phones have no keyboard shortcuts to show. */
+.be-app--phone .be-cmenu__hint {
+  display: none;
+}

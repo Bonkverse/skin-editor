@@ -50,7 +50,9 @@ function ImageRow({ image }) {
   );
 }
 
-function Layers({ shapes, getShapes, report, baseColor, personal, image }) {
+// onRowMenu(event, index): right-click (or long-press) on a row opens the
+// same menu as the shape on the ball (BetaEditor).
+function Layers({ shapes, getShapes, report, baseColor, personal, image, onRowMenu }) {
   const hasImage = !!image?.overlay.src;
   const list = shapes.shapes;
   const n = list.length;
@@ -154,12 +156,19 @@ function Layers({ shapes, getShapes, report, baseColor, personal, image }) {
           .map(({ s, i }, p) => {
             const issues = report?.issuesByIndex?.[i] ?? [];
             const selected = shapes.selectedIndices.includes(i);
-            const name = displayName(s.id, personal);
+            // A layer's own name (right-click → Rename) comes first.
+            const shapeName = displayName(s.id, personal);
+            const name = s.label || shapeName;
             const error = issues.some((x) => x.level === "error");
             return (
               <li
                 key={i}
                 data-layer-row=""
+                onContextMenu={(e) => {
+                  if (!onRowMenu) return;
+                  e.preventDefault();
+                  onRowMenu(e, i);
+                }}
                 className={[
                   "be-layer-row",
                   s.hidden && "be-layer-row--hidden",
@@ -195,7 +204,10 @@ function Layers({ shapes, getShapes, report, baseColor, personal, image }) {
                   <span className="be-thumb be-thumb--sm" style={{ color: s.color, background: thumbBackground(s.color, baseColor) }}>
                     <ShapeThumbnail id={s.id} size={20} color="currentColor" />
                   </span>
-                  <span className="be-layer__name">{name}</span>
+                    <span className="be-layer__name">
+                    {name}
+                    {s.label && <small className="be-layer__shape"> · {shapeName}</small>}
+                  </span>
                   {issues.length > 0 && (
                     <span className={`be-layer__issue ${error ? "be-layer__issue--error" : ""}`} title={issues.map((x) => x.msg).join("\n")}>
                       {error ? "Changes in bonk" : "Check"}
@@ -238,7 +250,7 @@ function Layers({ shapes, getShapes, report, baseColor, personal, image }) {
 // selection, so moving, scaling or rotating a shape (every frame of a drag)
 // doesn't redraw it.
 const layerKey = (p) =>
-  p.shapes.shapes.map((s) => `${s.id}:${s.color}:${s.hidden ? 1 : 0}:${s.locked ? 1 : 0}`).join(",") +
+  p.shapes.shapes.map((s) => `${s.id}:${s.color}:${s.hidden ? 1 : 0}:${s.locked ? 1 : 0}:${s.label ?? ""}`).join(",") +
   "|" +
   p.shapes.selectedIndices.join(",");
 
@@ -256,6 +268,7 @@ export default memo(
     a.baseColor === b.baseColor &&
     a.personal === b.personal &&
     a.getShapes === b.getShapes &&
+    a.onRowMenu === b.onRowMenu &&
     imageKey(a) === imageKey(b) &&
     layerKey(a) === layerKey(b)
 );

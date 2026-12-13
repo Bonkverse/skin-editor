@@ -32,6 +32,8 @@ function keepShape(s) {
     locked: !!s.locked,
     hidden: !!s.hidden,
     color: s.color,
+    // A layer's own name (right-click → Rename), never in the skin code.
+    ...(typeof s.label === "string" && s.label.trim() ? { label: s.label.trim().slice(0, 40) } : {}),
   };
 }
 
