@@ -18,6 +18,10 @@ import { thumbBackground } from "./thumbColors.js";
 import Icon from "./Icon.jsx";
 import NumberField from "./NumberField.jsx";
 import { ImagePanel, ImageStart, ImageSwatches } from "./ReferenceImage.jsx";
+import { keyFor } from "../keymap.js";
+
+// "Flip horizontally · X" with this person's key, or just the label.
+const withKey = (label, action) => (keyFor(action) ? `${label} · ${keyFor(action)}` : label);
 
 export default function Inspector({ shapes, baseColor, setBaseColor, personal, updatePersonal, image }) {
   const sel = shapes.selectedIndices;
@@ -67,26 +71,26 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
       <section className="be-inspector" aria-label="Selected shapes">
         <div className="be-panel-head">
           <h2 className="be-panel-title">{sel.length} shapes selected</h2>
-          <button className="be-link-btn" type="button" title="Deselect · Esc" onClick={shapes.clearSelection}>
+          <button className="be-link-btn" type="button" title={withKey("Deselect", "deselect")} onClick={shapes.clearSelection}>
             Deselect
           </button>
         </div>
         <Picker key={`sel-${selKey}`} color={first.color} onPreview={previewColor} onCommit={commitColor} />
         <ImageSwatches colors={imageColors} onPick={commitColor} label="From the reference image" />
         <div className="be-row">
-          <button className="bv-btn be-btn--sm" type="button" onClick={() => shapes.updateSelectedShapes({ flipX: !first.flipX })}>
+          <button className="bv-btn be-btn--sm" type="button" title={withKey("Flip horizontally", "flipX")} onClick={() => shapes.updateSelectedShapes({ flipX: !first.flipX })}>
             Flip H
           </button>
-          <button className="bv-btn be-btn--sm" type="button" onClick={() => shapes.updateSelectedShapes({ flipY: !first.flipY })}>
+          <button className="bv-btn be-btn--sm" type="button" title={withKey("Flip vertically", "flipY")} onClick={() => shapes.updateSelectedShapes({ flipY: !first.flipY })}>
             Flip V
           </button>
-          <button className="bv-btn be-btn--sm" type="button" onClick={() => shapes.applyOrder(toFront(shapes.shapes, sel))}>
+          <button className="bv-btn be-btn--sm" type="button" title="Move them to the top layers" onClick={() => shapes.applyOrder(toFront(shapes.shapes, sel))}>
             To front
           </button>
-          <button className="bv-btn be-btn--sm" type="button" onClick={() => shapes.applyOrder(toBack(shapes.shapes, sel))}>
+          <button className="bv-btn be-btn--sm" type="button" title="Move them to the bottom layers" onClick={() => shapes.applyOrder(toBack(shapes.shapes, sel))}>
             To back
           </button>
-          <button className="bv-btn be-btn--sm bv-btn--danger-outline" type="button" onClick={shapes.deleteSelected}>
+          <button className="bv-btn be-btn--sm bv-btn--danger-outline" type="button" title={withKey("Delete them", "delete")} onClick={shapes.deleteSelected}>
             <Icon name="trash" size={16} /> Delete
           </button>
         </div>
@@ -115,7 +119,7 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
             {personal.names[s.id] ? `${shapeName(s.id)} · ` : ""}Shape {s.id} · layer {shapes.shapes.length - index} from the top
           </div>
         </div>
-        <button className="be-link-btn be-inspector__deselect" type="button" title="Deselect · Esc" onClick={shapes.clearSelection}>
+        <button className="be-link-btn be-inspector__deselect" type="button" title={withKey("Deselect", "deselect")} onClick={shapes.clearSelection}>
           Deselect
         </button>
       </div>
@@ -129,29 +133,29 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
       </div>
       <p className="be-meta">In bonk.io units: the ball's radius is 15.</p>
       <div className="be-row">
-        <button className="bv-btn be-btn--sm" type="button" aria-pressed={s.flipX} onClick={() => shapes.updateShape(index, { flipX: !s.flipX })}>
+        <button className="bv-btn be-btn--sm" type="button" aria-pressed={s.flipX} title={withKey("Flip horizontally", "flipX")} onClick={() => shapes.updateShape(index, { flipX: !s.flipX })}>
           Flip H
         </button>
-        <button className="bv-btn be-btn--sm" type="button" aria-pressed={s.flipY} onClick={() => shapes.updateShape(index, { flipY: !s.flipY })}>
+        <button className="bv-btn be-btn--sm" type="button" aria-pressed={s.flipY} title={withKey("Flip vertically", "flipY")} onClick={() => shapes.updateShape(index, { flipY: !s.flipY })}>
           Flip V
         </button>
       </div>
       <div className="be-row" role="group" aria-label="Layer order">
-        <button className="bv-btn be-btn--sm" type="button" disabled={top} onClick={() => shapes.applyOrder(toFront(shapes.shapes, [index]))}>
+        <button className="bv-btn be-btn--sm" type="button" disabled={top} title="Move it to the top layer" onClick={() => shapes.applyOrder(toFront(shapes.shapes, [index]))}>
           To front
         </button>
-        <button className="bv-btn be-btn--sm" type="button" disabled={top} onClick={() => shapes.moveShapeUp(index)}>
+        <button className="bv-btn be-btn--sm" type="button" disabled={top} title="Move it up one layer" onClick={() => shapes.moveShapeUp(index)}>
           Forward
         </button>
-        <button className="bv-btn be-btn--sm" type="button" disabled={bottom} onClick={() => shapes.moveShapeDown(index)}>
+        <button className="bv-btn be-btn--sm" type="button" disabled={bottom} title="Move it down one layer" onClick={() => shapes.moveShapeDown(index)}>
           Backward
         </button>
-        <button className="bv-btn be-btn--sm" type="button" disabled={bottom} onClick={() => shapes.applyOrder(toBack(shapes.shapes, [index]))}>
+        <button className="bv-btn be-btn--sm" type="button" disabled={bottom} title="Move it to the bottom layer" onClick={() => shapes.applyOrder(toBack(shapes.shapes, [index]))}>
           To back
         </button>
       </div>
       <div className="be-row">
-        <button className="bv-btn be-btn--sm bv-btn--danger-outline" type="button" onClick={() => shapes.deleteShape(index)}>
+        <button className="bv-btn be-btn--sm bv-btn--danger-outline" type="button" title={withKey("Delete it", "delete")} onClick={() => shapes.deleteShape(index)}>
           <Icon name="trash" size={16} /> Delete
         </button>
       </div>

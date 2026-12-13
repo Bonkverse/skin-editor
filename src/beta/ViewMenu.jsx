@@ -38,7 +38,7 @@ export default function ViewMenu({ prefs, setPrefs, hints, toggleHints, onShortc
   );
   return (
     <div className="be-more" ref={ref}>
-      <button className="bv-btn be-btn--sm" type="button" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
+      <button className="bv-btn be-btn--sm" type="button" aria-expanded={open} aria-haspopup="menu" title="Panels, preview, hints and shortcuts" onClick={() => setOpen(!open)}>
         View
       </button>
       {open && (

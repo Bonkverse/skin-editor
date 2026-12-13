@@ -94,7 +94,7 @@ export default function ShortcutsDialog({ prefs, setPrefs, onClose }) {
           <h2 id="be-keys-title" className="be-panel-title">
             Keyboard shortcuts
           </h2>
-          <button className="bv-btn bv-btn--icon bv-btn--ghost" type="button" aria-label="Close" onClick={onClose}>
+          <button className="bv-btn bv-btn--icon bv-btn--ghost" type="button" aria-label="Close" title="Close · Esc" onClick={onClose}>
             <Icon name="close" />
           </button>
         </div>

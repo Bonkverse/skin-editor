@@ -44,8 +44,11 @@ import ViewMenu from "./ViewMenu.jsx";
 import WearDialog from "./WearDialog.jsx";
 import NativePreview from "./NativePreview.jsx";
 import ShortcutsDialog from "./ShortcutsDialog.jsx";
+import HelpPanel from "./HelpPanel.jsx";
+import Tour from "./Tour.jsx";
+import { readTourDone } from "./tourSteps.js";
 import { readShortcuts, writeShortcuts } from "./shortcutPrefs.js";
-import { keymapFromPrefs, setKeymap, matchAction, keyFor, modFor } from "../keymap.js";
+import { keymapFromPrefs, setKeymap, matchAction, keyFor, modFor, titleWith } from "../keymap.js";
 import Icon from "./Icon.jsx";
 import {
   DEFAULT_BASE,
@@ -278,6 +281,13 @@ export default function BetaEditor() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
 
+  // Help (? or the Help button) and the first-visit tour. The tour is for
+  // people new to the beta: not yet taken, and nothing in the autosave.
+  const [helpOpen, setHelpOpen] = useState(false);
+  const closeHelp = useCallback(() => setHelpOpen(false), []);
+  const [tourWanted, setTourWanted] = useState(() => !readTourDone() && isEmptyDraft(readDraft()));
+  const [tourOpen, setTourOpen] = useState(false);
+
   // Stable, so the memoised shelf doesn't redraw while shapes change.
   // addShape is read through a ref because useShapesEditor makes a new one
   // each render.
@@ -298,12 +308,13 @@ export default function BetaEditor() {
   useEffect(() => {
     function onKey(e) {
       const hit = matchAction(e, keymapRef.current);
-      if (!hit || !["quickAdd", "togglePanels", "preview"].includes(hit.action)) return;
+      if (!hit || !["quickAdd", "togglePanels", "preview", "help"].includes(hit.action)) return;
       const t = document.activeElement;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       e.preventDefault();
       if (hit.action === "togglePanels") setPrefs(togglePanels(prefsRef.current));
       else if (hit.action === "preview") setPrefs({ ...prefsRef.current, preview: !prefsRef.current.preview });
+      else if (hit.action === "help") setHelpOpen(true);
       else setQuickAdd(true);
     }
     window.addEventListener("keydown", onKey);
@@ -355,12 +366,22 @@ export default function BetaEditor() {
           <span className="be-chip-static" aria-label="Zoom">
             {Math.round(camera.camera.zoom * 100)}%
           </span>
-          <button className="bv-btn be-btn--sm" type="button" onClick={fit}>
+          <button className="bv-btn be-btn--sm" type="button" onClick={fit} title="Fit the ball to the window">
             Fit
           </button>
           {!phone && <ViewMenu prefs={prefs} setPrefs={setPrefs} hints={hints} toggleHints={toggleHints} onShortcuts={openShortcuts} />}
+          <button
+            className="bv-btn bv-btn--icon be-btn--sm"
+            type="button"
+            data-tour="help"
+            aria-label="Help"
+            title={keyFor("help", keymap) ? `Help · ${keyFor("help", keymap)}` : "Help"}
+            onClick={() => setHelpOpen(true)}
+          >
+            <Icon name="help" size={18} />
+          </button>
           {overlay.overlayMode && (
-            <button className="bv-btn bv-btn--primary be-btn--sm" type="button" onClick={overlay.stopEditing} title="Back to the shapes · Esc or O">
+            <button className="bv-btn bv-btn--primary be-btn--sm" type="button" onClick={overlay.stopEditing} title={titleWith("Back to the shapes", "deselect", "editImage")}>
               Editing image · Done
             </button>
           )}
@@ -499,6 +520,29 @@ export default function BetaEditor() {
         </div>
       )}
 
+      {helpOpen && (
+        <HelpPanel
+          keymap={keymap}
+          onClose={closeHelp}
+          onShortcuts={() => {
+            setHelpOpen(false);
+            setShortcutsOpen(true);
+          }}
+          onTour={() => {
+            setHelpOpen(false);
+            setTourOpen(true);
+          }}
+        />
+      )}
+      {(tourOpen || (tourWanted && svgsReady)) && (
+        <Tour
+          phone={phone}
+          onClose={() => {
+            setTourOpen(false);
+            setTourWanted(false);
+          }}
+        />
+      )}
       {shortcutsOpen && <ShortcutsDialog prefs={keyPrefs} setPrefs={setKeyPrefs} onClose={() => setShortcutsOpen(false)} />}
       {wearOpen && <WearDialog buildSkin={buildWearSkin} me={me} onClose={() => setWearOpen(false)} />}
       {quickAdd && svgsReady && <QuickAdd onAdd={addShape} onClose={() => setQuickAdd(false)} recent={recent} personal={personal} />}

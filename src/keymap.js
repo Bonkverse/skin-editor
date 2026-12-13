@@ -35,6 +35,7 @@ export const ACTIONS = [
   { id: "quickAdd", label: "Quick add a shape", group: "View", beta: true },
   { id: "togglePanels", label: "Hide or show panels", group: "View", beta: true },
   { id: "preview", label: "bonk.io preview", group: "View", beta: true },
+  { id: "help", label: "Help", group: "View", beta: true },
 ];
 
 export const ACTION_IDS = ACTIONS.map((a) => a.id);
@@ -62,6 +63,7 @@ const DEFAULT_KEYS = {
   quickAdd: ["Q"],
   togglePanels: ["\\"],
   preview: ["P"],
+  help: ["?"],
 };
 
 /** What each drag modifier does, for the dialog. */
@@ -333,4 +335,10 @@ export function modFor(name, km = active, mac = IS_MAC) {
   if (m === "ctrl") return mac ? "⌘" : "Ctrl";
   if (m === "alt") return mac ? "⌥" : "Alt";
   return "Shift";
+}
+
+/** "Back to the shapes · Esc or O": a label with the keys for some actions. */
+export function titleWith(label, ...actions) {
+  const keys = actions.map((a) => keyFor(a)).filter(Boolean);
+  return keys.length ? `${label} · ${keys.join(" or ")}` : label;
 }
