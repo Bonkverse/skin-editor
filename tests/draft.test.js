@@ -18,7 +18,20 @@ test("a draft round-trips through storage", () => {
   const storage = memoryStorage();
   const state = { name: "Sunny", baseColor: "#123456", shapes: [shape(), shape({ id: 14, color: "#00ff00" })] };
   assert.equal(writeDraft(state, "k", storage), true);
-  assert.deepEqual(readDraft("k", storage), { ...state, published: null });
+  assert.deepEqual(readDraft("k", storage), { ...state, published: null, origin: null });
+});
+
+test("a remix keeps where it came from; anything else is dropped", async () => {
+  const { readOrigin, originText } = await import("../src/beta/draft.js");
+  const storage = memoryStorage();
+  const state = { name: "Mine", baseColor: "#123456", shapes: [shape()], origin: { skin: 5, name: "Purple Alien", creator: "Calibarn" } };
+  writeDraft(state, "k", storage);
+  assert.deepEqual(readDraft("k", storage).origin, { skin: 5, name: "Purple Alien", creator: "Calibarn" });
+  assert.deepEqual(readOrigin({ link: "https://bonkleagues.io/s/AbC1234", name: "G", creator: 3 }), { link: "https://bonkleagues.io/s/AbC1234", name: "G", creator: "" });
+  assert.equal(readOrigin({ link: "https://evil.example/" }), null);
+  assert.equal(readOrigin({ skin: -1 }), null);
+  assert.equal(originText({ skin: 5, name: "Purple Alien", creator: "Calibarn" }), "Remix of “Purple Alien” by Calibarn");
+  assert.equal(originText({ link: "https://bonkleagues.io/s/x", name: "", creator: "B" }), "Remix of a skin by B on BonkLeagues");
 });
 
 test("nothing stored, junk, or another version reads as no draft", () => {

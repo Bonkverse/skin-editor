@@ -136,8 +136,11 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       if (action === "redo") { e.preventDefault(); redoRef.current(); return; }
 
       if (action === "paste") {
-        e.preventDefault();
         const clip = clipboardRef.current;
+        // Beta, with no shape copied: let the browser paste, so a pasted
+        // skin code or link can be opened (BetaEditor, RFC-0005 2C).
+        if (!clip?.length && getHandleMode() === "separate") return;
+        e.preventDefault();
         if (clip && clip.length > 0) {
           // Paste all clipboard shapes at once, preserving their relative
           // positions to each other. New shapes are appended in order,

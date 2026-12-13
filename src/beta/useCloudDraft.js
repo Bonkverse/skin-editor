@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PREVIOUS_KEY, clearDraft, isEmptyDraft, readDraft, writeDraft } from "./draft.js";
 import { api } from "./cloudApi.js";
-import { SAVE_DELAY, decideOnOpen, draftFields, fromServer, readLink, stateKey, writeLink } from "./cloud.js";
+import { SAVE_DELAY, decideOnOpen, draftFields, fromServer, isUntouched, markFresh, readLink, stateKey, writeLink } from "./cloud.js";
 import { toast } from "../utils/toast";
 
 export const AUTO_AFTER = 30_000; // ms of quiet after edits before an auto version
@@ -35,6 +35,8 @@ export function useCloudDraft({ account, loaded, getState, codeOf, show, change,
   const autoTimer = useRef(null);
   const editedSinceAuto = useRef(false);
   const busy = useRef(null);
+  // Opened from a link or new, and not changed yet: no draft until it is.
+  const fresh = useRef(false);
   const live = useRef({});
   live.current = { account, getState, codeOf, show, onPreviousUploaded };
 
@@ -60,7 +62,8 @@ export function useCloudDraft({ account, loaded, getState, codeOf, show, change,
 
   /** Save to the account now. reason: null | "auto" | "save" | "publish" | "restore". */
   const push = useCallback(
-    async (reason = null, { force = false } = {}) => {
+    // create: make the draft even if nothing changed since opening (Publish).
+    async (reason = null, { force = false, create = false } = {}) => {
       if (!live.current.account) return null;
       clearTimeout(timer.current);
       if (busy.current) await busy.current;
@@ -72,11 +75,19 @@ export function useCloudDraft({ account, loaded, getState, codeOf, show, change,
         let reply;
         if (!link.current) {
           if (isEmptyDraft(state) && !reason) {
-            setStatus("saved");
+            setStatus(fresh.current ? "fresh" : "saved");
+            return null;
+          }
+          // Unchanged since it was opened (e.g. leaving for the Skins page,
+          // or only its name filled in): nothing to keep.
+          if (!reason && !create && isUntouched(state)) {
+            setStatus("fresh");
             return null;
           }
           reply = await api.create(body, onAuth);
           if (reply.ok) {
+            fresh.current = false;
+            markFresh(null);
             synced.current = key;
             setLink({ id: reply.draft.id, rev: reply.draft.rev, dirty: false });
             // The first version of a new draft, so its history starts here.
@@ -166,9 +177,12 @@ export function useCloudDraft({ account, loaded, getState, codeOf, show, change,
           });
         }
       } else if (want?.isNew || want?.skin) {
-        // A new or linked skin becomes a draft at its first change.
+        // A new or linked skin becomes a draft at its first change; until
+        // then the status says so (owner, 2026-12-13: someone else's skin
+        // isn't saved until it's edited).
         synced.current = stateKey(live.current.getState());
-        setStatus("saved");
+        fresh.current = true;
+        setStatus("fresh");
       } else {
         let server = null;
         if (saved) {

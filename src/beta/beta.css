@@ -2568,3 +2568,152 @@ kbd {
   transform: scale(0.94);
   transition: transform var(--bv-press) var(--bv-ease-out);
 }
+
+/* Publish: the remix credit a skin made from someone else's gets. */
+.be-publish__remix {
+  display: flex;
+  gap: var(--bv-space-2);
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--bv-space-2) var(--bv-space-3);
+  border-radius: var(--bv-radius-sm);
+  background: var(--bv-inset);
+  font-size: var(--bv-text-sm);
+}
+.be-publish__remix span {
+  display: grid;
+  gap: 2px;
+}
+.be-publish__remix small {
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+}
+.be-publish__remix .lucide {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--bv-link);
+}
+
+/* "Remix of “Name” by Creator" beside the save status. */
+.be-remix-chip {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+  max-width: 260px;
+  padding: 2px var(--bv-space-2);
+  border-radius: var(--bv-radius-pill);
+  background: var(--bv-inset);
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+  white-space: nowrap;
+  animation: be-fade var(--bv-fade) var(--bv-ease-out);
+}
+.be-remix-chip .lucide {
+  flex-shrink: 0;
+  color: var(--bv-link);
+}
+.be-remix-chip__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Open a skin (OpenDialog): paste box, then what it is. */
+.be-open__input {
+  min-height: 64px;
+  resize: vertical;
+  font-size: var(--bv-text-sm);
+  word-break: break-all;
+}
+.be-open__result {
+  min-height: 72px;
+}
+.be-open__checking {
+  display: flex;
+  gap: var(--bv-space-2);
+  align-items: center;
+  margin: 0;
+  color: var(--bv-muted);
+}
+.be-open__found {
+  display: flex;
+  gap: var(--bv-space-3);
+  align-items: center;
+  animation: be-rise var(--bv-enter) var(--bv-ease-out);
+}
+.be-open__found p {
+  margin: 0 0 2px;
+}
+.be-open__title {
+  color: var(--bv-heading);
+  font-weight: 600;
+}
+.be-card__plus--open .lucide {
+  width: 36px;
+  height: 36px;
+}
+
+/* Export an image (ExportDialog). */
+.be-export__versions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.be-export__versions legend {
+  display: flex;
+  gap: var(--bv-space-2);
+  align-items: baseline;
+  margin-bottom: var(--bv-space-1);
+  padding: 0;
+  font-size: var(--bv-text-sm);
+}
+.be-export__chips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--bv-space-2);
+}
+.be-export__chip {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: var(--bv-space-2) 4px;
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius-sm);
+  font-size: var(--bv-text-xs);
+  cursor: pointer;
+  transition: border-color var(--bv-fade) var(--bv-ease-out), background var(--bv-fade) var(--bv-ease-out);
+}
+.be-export__chip:hover {
+  background: var(--bv-hover);
+}
+.be-export__chip:has(input:checked) {
+  border-color: var(--bv-link);
+  background: var(--bv-selected);
+}
+.be-export__chip:has(input:focus-visible) {
+  outline: 2px solid var(--bv-link);
+  outline-offset: 2px;
+}
+.be-export__chip input {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  margin: 0;
+}
+.be-export__chip span {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.be-export__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.be-export__status {
+  min-height: 24px;
+}
+.be-app--phone .be-export__chips {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}

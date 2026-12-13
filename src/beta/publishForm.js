@@ -61,12 +61,14 @@ export function suggestTags(shapes, personal = { tags: {} }, max = SUGGESTED) {
  * The form data for /api/publish-skin/. tags null = leave the skin's tags as
  * they are (an update where the tags weren't changed).
  */
-export function publishBody({ name, code, svg, tags, update }) {
+export function publishBody({ name, code, svg, tags, update, draft }) {
   const fd = new FormData();
   fd.append("skin_name", name.trim());
   fd.append("skin_code", code);
   fd.append("svg", new Blob([svg], { type: "image/svg+xml" }), "skin.svg");
   if (tags) fd.append("tags", JSON.stringify(tags));
   if (update) fd.append("update", String(update));
+  // The account's draft: a new skin gets its remix credit (RFC-0005 2C).
+  if (draft) fd.append("draft", String(draft));
   return fd;
 }

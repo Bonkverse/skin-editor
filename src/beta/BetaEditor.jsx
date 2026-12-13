@@ -26,6 +26,8 @@ import { useReferenceImage } from "./useReferenceImage.js";
 import { useSkinName } from "../hooks/useSkinName";
 import EditorCanvas from "../canvas/EditorCanvas";
 import { toast } from "../utils/toast";
+import { apiGet } from "../api/bonkverse";
+import { BONKVERSE_BASE_URL } from "../config/env.js";
 
 import SiteHeader from "./SiteHeader.jsx";
 import Toolbar from "./Toolbar.jsx";
@@ -38,16 +40,19 @@ import QuickAdd from "./QuickAdd.jsx";
 import { readRecent, pushRecent, readSet, writeSet } from "./shelfPrefs.js";
 import { readPersonal, writePersonal, displayName } from "./personal.js";
 import ContextMenu, { RenamePopover } from "./ContextMenu.jsx";
+import OpenDialog from "./OpenDialog.jsx";
+import { looksLikeSkin } from "./openSource.js";
 import { imageMenu, shapeMenu, viewMenu } from "./canvasMenus.js";
 import { useMediaQuery } from "./useMediaQuery.js";
 import { panelInsets, readLayout, togglePanels, writeLayout } from "./layoutPrefs.js";
 import ViewMenu from "./ViewMenu.jsx";
 import WearDialog from "./WearDialog.jsx";
 import PublishDialog from "./PublishDialog.jsx";
+import ExportDialog from "./ExportDialog.jsx";
 import HistoryPanel from "./HistoryPanel.jsx";
 import { navigate, routeSearch } from "./route.js";
 import { toDraft } from "./draft.js";
-import { readLink } from "./cloud.js";
+import { markFresh, readLink } from "./cloud.js";
 import { clock } from "./when.js";
 import { useCloudDraft } from "./useCloudDraft.js";
 import { renderSkinToSVG } from "../engine/render/renderSkinToSVG.js";
@@ -160,6 +165,9 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
   // The published skin this one is linked to (after Publish), so the next
   // Publish can update it: { id, name } | null. Kept with the autosave.
   const [published, setPublished] = useState(null);
+  // Remix credit (RFC-0005 2C): where a skin opened from someone else's came
+  // from, kept with it and added to what it's published as. draft.js readOrigin.
+  const [origin, setOrigin] = useState(null);
   // Version history (HistoryPanel): open from the toolbar or ?history;
   // `preview` is the version shown on the canvas, read-only.
   const [historyOpen, setHistoryOpen] = useState(!!route.history);
@@ -174,8 +182,31 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
     setBaseColor(draft.baseColor);
     shapes.replaceShapes(draft.shapes); // a fresh undo history for each skin opened
     setPublished(draft.published ?? null);
+    setOrigin(draft.origin ?? null);
     clearRasterCache();
     warmRasterCache(draft.shapes, svgCache);
+  }
+
+  // Whose skin it is (/api/skin-source/): its name and creator for the
+  // credit, or, if it's the person's own skin, no credit and Publish
+  // updates it instead. Offline, the credit keeps just the id or link (the
+  // server fills in a Bonkverse skin's name and creator itself).
+  async function lookUpOrigin(from) {
+    const q = from.skin ? `${BONKVERSE_BASE_URL}/skins/detail/${from.skin}` : from.link;
+    const reply = await apiGet(`/api/skin-source/?q=${encodeURIComponent(q)}`);
+    if (!reply?.ok) return;
+    const skin = reply.skin;
+    const untitled = skinName.resolved() === DEFAULT_NAME;
+    if (skin?.mine) {
+      setOrigin(null);
+      setPublished({ id: skin.id, name: skin.name });
+      if (untitled) skinName.setName(skin.name.slice(0, 40));
+      return;
+    }
+    if (skin) setOrigin({ skin: skin.id, name: skin.name.slice(0, 100), creator: skin.creator.slice(0, 100) });
+    else if (reply.bonkleagues) setOrigin(reply.bonkleagues);
+    const title = skin?.name || reply.bonkleagues?.name;
+    if (untitled && title) skinName.setName(title.slice(0, 40));
   }
 
   useEffect(() => {
@@ -194,6 +225,8 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
           baseColor: bc,
           shapes: fromLink,
           published: route.published ? { id: route.published, name: route.name || "" } : null,
+          // Opened from someone's skin: credit, filled in by lookUpOrigin.
+          origin: route.from ? { skin: route.from, name: "", creator: "" } : route.bl ? { link: route.bl, name: "", creator: "" } : null,
         };
       } catch (err) {
         console.error("Couldn't open the skin in the link", err);
@@ -207,6 +240,9 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
     if (opened) {
       if (!isEmptyDraft(saved) && !sameSkin(saved, opened) && (!link || link.dirty)) writeDraft(saved, PREVIOUS_KEY);
       show(opened);
+      // Not saved to the account until it's changed (cloud.js markFresh).
+      markFresh(opened);
+      if (opened.origin) lookUpOrigin(opened.origin);
       // A refresh shows this skin (the autosave), not the link or a new one again.
       history.replaceState(history.state, "", `${location.pathname}?edit${location.hash}`);
     } else if (route.draft) {
@@ -228,12 +264,12 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
   // Autosave: a moment after the last change, and when the tab is hidden.
   const [saved, setSaved] = useState(null); // { ok, at } | null
   const latest = useRef(null);
-  latest.current = { name: skinName.resolved(), baseColor, shapes: shapes.shapes, published };
+  latest.current = { name: skinName.resolved(), baseColor, shapes: shapes.shapes, published, origin };
   useEffect(() => {
     if (!loaded) return;
     const t = setTimeout(() => setSaved({ ok: writeDraft(latest.current), at: Date.now() }), 400);
     return () => clearTimeout(t);
-  }, [loaded, shapes.shapes, baseColor, skinName.name, published]);
+  }, [loaded, shapes.shapes, baseColor, skinName.name, published, origin]);
   useEffect(() => {
     if (!loaded) return;
     const flush = () => {
@@ -413,6 +449,8 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
   // Wear (WearDialog): the final skin, hidden shapes left out.
   const buildWearSkin = useCallback(() => editorToSkin(visibleShapes(shapesLive.current.shapes), baseLive.current), []);
   const [wearOpen, setWearOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const openExport = useCallback(() => setExportOpen(true), []);
   const openWear = useCallback(() => setWearOpen(true), []);
   // Publish (PublishDialog): the code and the SVG the server draws images from.
   const [publishOpen, setPublishOpen] = useState(false);
@@ -456,6 +494,15 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
     if (location.search !== search) history.replaceState(history.state, "", `${location.pathname}${search}${location.hash}`);
   }, [cloud.draftId, historyOpen]);
   const cloudPush = cloud.push;
+  // Before publishing: the skin's draft is in the account (made now if it
+  // isn't yet), so its remix credit goes with it. Its id, or null.
+  const draftIdRef = useRef(null);
+  draftIdRef.current = cloud.draftId;
+  const ensureDraft = useCallback(async () => {
+    if (!me?.user) return null;
+    const reply = await cloudPush(null, { create: true });
+    return reply?.draft?.id ?? draftIdRef.current;
+  }, [me, cloudPush]);
   useEffect(() => {
     if (!publishedNow.current) return;
     publishedNow.current = false;
@@ -678,6 +725,32 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
     menus.current.shape(e.clientX, e.clientY, index);
   }, []);
 
+  // Pasting a skin code or link (not into a field, and with no shape copied
+  // to paste) offers to open it (RFC-0005 2C). It never replaces this skin
+  // without the Open click; this one is saved first.
+  const [openBox, setOpenBox] = useState(null); // { initial } | null
+  useEffect(() => {
+    const onPaste = (e) => {
+      const t = e.target;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      const text = e.clipboardData?.getData("text") ?? "";
+      if (!looksLikeSkin(text)) return;
+      e.preventDefault();
+      setOpenBox({ initial: text.trim() });
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, []);
+  const openFromBox = useCallback(
+    async (route) => {
+      if (me?.user && cloud.status !== "off") await cloudPush();
+      setOpenBox(null);
+      navigate(route);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [me, cloudPush]
+  );
+
   // Back to the Skins page: the skin is saved first (signed in).
   const goHome = useCallback(async () => {
     if (me?.user && cloud.status !== "off") await cloudPush();
@@ -825,7 +898,7 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
   return (
     <div className={`be-app ${phone ? "be-app--phone" : ""}`}>
       <SiteHeader me={me} />
-      <Toolbar shapes={shapes} buildCode={buildCode} skinName={skinName} report={report} saved={saved} compact={phone} onWear={openWear} onPublish={openPublish} onSkins={goHome} onHistory={() => setHistoryOpen(!historyOpen)} historyOpen={historyOpen} cloud={cloud.status} lastSaved={cloud.lastSaved} keymap={keymap} />
+      <Toolbar shapes={shapes} buildCode={buildCode} skinName={skinName} report={report} saved={saved} compact={phone} onWear={openWear} onPublish={openPublish} onExport={openExport} onSkins={goHome} onHistory={() => setHistoryOpen(!historyOpen)} historyOpen={historyOpen} cloud={cloud.status} lastSaved={cloud.lastSaved} keymap={keymap} origin={origin} />
       {cloud.status === "conflict" && cloud.conflict && (
         <div className="be-notice be-notice--warn" role="alert">
           <span>
@@ -974,9 +1047,20 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
           personal={personal}
           wearErrors={report?.wear?.errors ?? []}
           published={published}
+          origin={origin}
+          ensureDraft={ensureDraft}
           build={buildPublish}
           onPublished={onPublished}
           onClose={() => setPublishOpen(false)}
+        />
+      )}
+      {openBox && <OpenDialog initial={openBox.initial} fromEditor onClose={() => setOpenBox(null)} onOpen={openFromBox} />}
+      {exportOpen && (
+        <ExportDialog
+          name={skinName.resolved()}
+          buildSkin={buildWearSkin}
+          hiddenCount={shapes.shapes.filter((x) => x.hidden).length}
+          onClose={() => setExportOpen(false)}
         />
       )}
       {wearOpen && <WearDialog buildSkin={buildWearSkin} me={me} onClose={() => setWearOpen(false)} />}

@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { apiPost } from "../api/bonkverse.js";
 import { BONKVERSE_BASE_URL } from "../config/env.js";
 import Icon from "./Icon.jsx";
+import { originText } from "./draft.js";
 import {
   MAX_TAGS,
   cleanTag,
@@ -31,6 +32,8 @@ export default function PublishDialog({
   personal,
   wearErrors,
   published,
+  origin = null,
+  ensureDraft = null,
   build,
   onPublished,
   onClose,
@@ -96,12 +99,15 @@ export default function PublishDialog({
     if (tab) tab.opener = null;
     const { code, svg } = build();
     let auth = null;
+    // A remix's draft must be in the account first: its credit comes from it.
+    const draft = ensureDraft ? await ensureDraft() : null;
     const body = publishBody({
       name,
       code,
       svg,
       tags: sendTags ? allTags : null,
       update: mode === "update" ? published?.id : null,
+      draft,
     });
     const data = await apiPost("/api/publish-skin/", body, {
       onAuth: (kind) => (auth = kind),
@@ -248,6 +254,16 @@ export default function PublishDialog({
                   </span>
                 </label>
               </fieldset>
+            )}
+
+            {origin && mode === "new" && (
+              <p className="be-publish__remix" title="Added automatically to skins made from someone else's skin. It can't be removed.">
+                <Icon name="fork" size={16} />
+                <span>
+                  {originText(origin)}
+                  <small>Credited on its page automatically.</small>
+                </span>
+              </p>
             )}
 
             <label className="be-field">

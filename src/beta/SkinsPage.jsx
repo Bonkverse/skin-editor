@@ -15,8 +15,10 @@ import SkinThumb from "./SkinThumb.jsx";
 import Toasts from "./Toasts.jsx";
 import Icon from "./Icon.jsx";
 import { api } from "./cloudApi.js";
-import { draftFields, fromServer, readLink, writeLink } from "./cloud.js";
+import { draftFields, fromServer, isUntouched, readLink, writeLink } from "./cloud.js";
 import ContextMenu from "./ContextMenu.jsx";
+import OpenDialog from "./OpenDialog.jsx";
+import { looksLikeSkin } from "./openSource.js";
 import { isEmptyDraft, readDraft } from "./draft.js";
 import { navigate } from "./route.js";
 import { ago } from "./when.js";
@@ -46,6 +48,8 @@ async function saveBrowserSkin(account) {
   const local = readDraft();
   if (isEmptyDraft(local)) return;
   const link = readLink(account);
+  // Opened from a link and not changed: not saved until it is.
+  if (!link && isUntouched(local)) return;
   if (link && !link.dirty) return;
   const body = draftFields(local, codeOf(local));
   if (link) {
@@ -161,6 +165,20 @@ export default function SkinsPage({ me }) {
   const [opening, setOpening] = useState(null); // id of a card being opened
   const [cmenu, setCmenu] = useState(null); // a card's right-click menu
   const [fresh, setFresh] = useState(null); // id of a card just made (Duplicate)
+  // Open a code or link (RFC-0005 2C): the button, or pasting one anywhere.
+  const [openBox, setOpenBox] = useState(null); // { initial } | null
+  useEffect(() => {
+    const onPaste = (e) => {
+      const t = e.target;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      const text = e.clipboardData?.getData("text") ?? "";
+      if (!looksLikeSkin(text)) return;
+      e.preventDefault();
+      setOpenBox({ initial: text.trim() });
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, []);
   const current = account ? readLink(account)?.id : null;
   const local = useMemo(() => readDraft(), []);
 
@@ -260,6 +278,18 @@ export default function SkinsPage({ me }) {
     </li>
   );
 
+  const openTile = (
+    <li className="be-card be-card--new" style={{ "--i": 1 }}>
+      <button className="be-card__open" type="button" onClick={() => setOpenBox({ initial: "" })} title="Or paste a skin code or link anywhere on this page">
+        <span className="be-card__art be-card__plus be-card__plus--open" aria-hidden="true">
+          <Icon name="download" />
+        </span>
+        <span className="be-card__title">Open a code or link</span>
+        <span className="be-card__meta">A skin code, editor link, Bonkverse or BonkLeagues skin</span>
+      </button>
+    </li>
+  );
+
   return (
     <div className="be-app be-home">
       <SiteHeader me={me} />
@@ -300,6 +330,7 @@ export default function SkinsPage({ me }) {
             </p>
             <ul className="be-grid">
               {newTile}
+              {openTile}
               {!isEmptyDraft(local) && (
                 <Card
                   index={1}
@@ -321,6 +352,7 @@ export default function SkinsPage({ me }) {
         ) : tab === "drafts" ? (
           <ul className="be-grid" aria-busy={drafts === null}>
             {newTile}
+            {openTile}
             {drafts === null
               ? [1, 2, 3, 4].map((i) => (
                   <li className="be-card be-card--skeleton" key={i} aria-hidden="true">
@@ -404,6 +436,16 @@ export default function SkinsPage({ me }) {
         )}
       </main>
       {cmenu && <ContextMenu x={cmenu.x} y={cmenu.y} items={cmenu.items} onClose={() => setCmenu(null)} label="Skin actions" />}
+      {openBox && (
+        <OpenDialog
+          initial={openBox.initial}
+          onClose={() => setOpenBox(null)}
+          onOpen={(route) => {
+            setOpenBox(null);
+            open(route, "open");
+          }}
+        />
+      )}
       <Toasts />
     </div>
   );
