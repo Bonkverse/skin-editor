@@ -5,6 +5,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { toast } from "../utils/toast";
 import Icon from "./Icon.jsx";
+import { keyFor } from "../keymap.js";
 
 // The current editor: editor.bonkverse.io from the beta's own address,
 // otherwise this host's / (local dev, or /beta.html before DNS).
@@ -91,7 +92,14 @@ function MoreMenu({ items }) {
   );
 }
 
-export default function Toolbar({ shapes, buildCode, skinName, report, saved, compact = false, onWear }) {
+// "Undo (Ctrl+Z)" with this person's key (src/keymap.js), or just "Undo".
+function withKey(text, action, sep = null, km) {
+  const k = keyFor(action, km);
+  if (!k) return text;
+  return sep ? `${text}${sep}${k}` : `${text} (${k})`;
+}
+
+export default function Toolbar({ shapes, buildCode, skinName, report, saved, compact = false, onWear, keymap }) {
   const empty = shapes.shapes.every((s) => s.hidden); // nothing would go into the skin
   const issues = report && !report.ok;
   // Wear refuses skins bonk would change or show only as the base colour
@@ -165,10 +173,10 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
       <SaveStatus saved={saved} />
 
       <span className="be-divider" aria-hidden="true"></span>
-      <button className="bv-btn bv-btn--icon" type="button" aria-label="Undo (Ctrl+Z)" title="Undo · Ctrl+Z" onClick={shapes.undo}>
+      <button className="bv-btn bv-btn--icon" type="button" aria-label={withKey("Undo", "undo", null, keymap)} title={withKey("Undo", "undo", " · ", keymap)} onClick={shapes.undo}>
         <Icon name="undo" />
       </button>
-      <button className="bv-btn bv-btn--icon" type="button" aria-label="Redo (Ctrl+Shift+Z)" title="Redo · Ctrl+Shift+Z" onClick={shapes.redo}>
+      <button className="bv-btn bv-btn--icon" type="button" aria-label={withKey("Redo", "redo", null, keymap)} title={withKey("Redo", "redo", " · ", keymap)} onClick={shapes.redo}>
         <Icon name="redo" />
       </button>
 

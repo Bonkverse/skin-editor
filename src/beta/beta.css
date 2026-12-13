@@ -1515,3 +1515,104 @@ kbd {
   gap: var(--bv-space-1);
   padding: 0 var(--bv-space-3) var(--bv-space-2) calc(var(--bv-space-3) + 1em + var(--bv-space-2));
 }
+
+/* Keyboard shortcuts dialog (ShortcutsDialog.jsx) */
+.be-dialog__box--wide {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+}
+.be-keys__presets {
+  display: grid;
+  gap: var(--bv-space-2);
+  justify-items: start;
+}
+.be-keys__presets .be-panel-note {
+  margin: 0;
+}
+.be-keys .be-dialog__msg {
+  min-height: 1.4em;
+  color: var(--bv-muted);
+}
+.be-keys .be-dialog__msg--error {
+  color: var(--bv-danger);
+}
+.be-keys__list {
+  overflow-y: auto;
+  padding-right: var(--bv-space-2);
+}
+.be-keys__group {
+  margin: var(--bv-space-3) 0 var(--bv-space-1);
+  color: var(--bv-heading);
+  font-size: var(--bv-text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.be-keys__row {
+  display: flex;
+  align-items: center;
+  gap: var(--bv-space-3);
+  min-height: 36px;
+  border-bottom: 1px solid var(--bv-divider);
+}
+.be-keys__name {
+  display: grid;
+  flex: 1;
+  font-size: var(--bv-text-sm);
+}
+.be-keys__name small {
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+}
+.be-keys__combos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--bv-space-1);
+}
+.be-keys__combo {
+  display: inline-flex;
+  align-items: center;
+}
+.be-keys__kbd,
+.be-keys__add {
+  min-width: 32px;
+  padding: 2px var(--bv-space-2);
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius-sm);
+  background: var(--bv-inset);
+  color: var(--bv-text);
+  font: inherit;
+  font-family: var(--bv-mono);
+  font-size: var(--bv-text-xs);
+  cursor: pointer;
+}
+.be-keys__kbd:hover,
+.be-keys__add:hover {
+  background: var(--bv-hover);
+}
+.be-keys__kbd--waiting {
+  border-color: var(--bv-action);
+  outline: 2px solid var(--bv-action);
+}
+.be-keys__remove {
+  padding: 0 var(--bv-space-1);
+  border: 0;
+  background: none;
+  color: var(--bv-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.be-keys__remove:hover {
+  color: var(--bv-danger);
+}
+.be-keys__none {
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+}
+.be-keys__select {
+  width: auto;
+  min-height: 0;
+  padding: 2px var(--bv-space-2);
+  font-size: var(--bv-text-sm);
+}

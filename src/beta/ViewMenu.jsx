@@ -1,9 +1,10 @@
 // The View menu on the canvas: hide/show panels (\), floating or docked
-// panels, and the hints line.
+// panels, see-through selection, the preview, hints and keyboard shortcuts.
 import { useEffect, useRef, useState } from "react";
 import { GHOST_OPACITIES } from "./layoutPrefs.js";
+import { keyFor } from "../keymap.js";
 
-export default function ViewMenu({ prefs, setPrefs, hints, toggleHints }) {
+export default function ViewMenu({ prefs, setPrefs, hints, toggleHints, onShortcuts }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -42,7 +43,7 @@ export default function ViewMenu({ prefs, setPrefs, hints, toggleHints }) {
       </button>
       {open && (
         <div className="bv-menu be-view__menu" role="menu">
-          {item(anyOpen ? "Hide panels" : "Show panels", undefined, () => setPrefs({ ...prefs, shapes: !anyOpen, side: !anyOpen }), "\\")}
+          {item(anyOpen ? "Hide panels" : "Show panels", undefined, () => setPrefs({ ...prefs, shapes: !anyOpen, side: !anyOpen }), keyFor("togglePanels"))}
           <div className="be-view__label">Panels</div>
           {item("Floating over the canvas", prefs.layout === "floating", () => setPrefs({ ...prefs, layout: "floating" }))}
           {item("Beside the canvas", prefs.layout === "docked", () => setPrefs({ ...prefs, layout: "docked" }))}
@@ -67,9 +68,10 @@ export default function ViewMenu({ prefs, setPrefs, hints, toggleHints }) {
             </div>
           )}
           <div className="be-view__label">bonk.io</div>
-          {item("Preview in every size", prefs.preview, () => setPrefs({ ...prefs, preview: !prefs.preview }), "P", "menuitemcheckbox")}
+          {item("Preview in every size", prefs.preview, () => setPrefs({ ...prefs, preview: !prefs.preview }), keyFor("preview"), "menuitemcheckbox")}
           <div className="be-view__label">Help</div>
           {item("Show hints", hints, toggleHints, null, "menuitemcheckbox")}
+          {item("Keyboard shortcuts…", undefined, onShortcuts)}
         </div>
       )}
     </div>

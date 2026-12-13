@@ -7,6 +7,7 @@ import { useRef } from "react";
 import { BONK_UNIT_PX } from "../engine/bonk/constants.js";
 import NumberField from "./NumberField.jsx";
 import Icon from "./Icon.jsx";
+import { keyFor, modFor } from "../keymap.js";
 
 const round = (v, places) => Math.round(v * 10 ** places) / 10 ** places;
 
@@ -107,8 +108,14 @@ export function ImagePanel({ image, setBaseColor }) {
         </button>
       </div>
       <p className="be-panel-note">
-        Drag it to move it, the corners resize it, the dot above rotates it (<kbd>Shift</kbd>: 15° steps). Ctrl+Z undoes image changes
-        while you're editing it.
+        Drag it to move it, the corners resize it, the dot above rotates it
+        {modFor("snapRotate") && (
+          <>
+            {" ("}
+            <kbd>{modFor("snapRotate")}</kbd>: 15° steps)
+          </>
+        )}
+        .{keyFor("undo") && ` ${keyFor("undo")} undoes image changes while you're editing it.`}
       </p>
 
       <label className="be-slider">
