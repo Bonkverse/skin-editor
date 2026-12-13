@@ -1360,3 +1360,108 @@ kbd {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+
+/* bonk.io preview card (P): floats at the bottom of the canvas */
+.be-preview {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 4;
+  display: grid;
+  gap: var(--bv-space-2);
+  max-height: calc(100% - 72px);
+  overflow: auto;
+  padding: var(--bv-space-3);
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius);
+  background: var(--bv-card);
+  box-shadow: var(--bv-card-shadow);
+}
+.be-work--floating.be-work--shelf .be-preview {
+  left: calc(272px + 24px);
+}
+.be-work--floating.be-work--side .be-preview {
+  right: calc(316px + 24px);
+}
+.be-preview__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bv-space-2);
+}
+.be-preview__head .be-panel-title {
+  margin-right: auto;
+}
+.be-preview__teams {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bv-space-1);
+}
+.be-preview__team {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--bv-divider);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--bv-text-xs);
+  cursor: pointer;
+}
+.be-preview__team[aria-checked="true"] {
+  border-color: var(--bv-action);
+  color: var(--bv-heading);
+}
+.be-preview__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.be-preview__row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--bv-space-4);
+  overflow-x: auto;
+  padding-bottom: var(--bv-space-1);
+}
+.be-preview__item {
+  display: grid;
+  justify-items: center;
+  gap: var(--bv-space-1);
+  margin: 0;
+}
+.be-preview__images {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--bv-space-2);
+}
+.be-preview__zoom {
+  image-rendering: pixelated;
+  border: 1px dashed var(--bv-divider);
+}
+.be-preview__item figcaption {
+  display: grid;
+  justify-items: center;
+  font-size: var(--bv-text-xs);
+  white-space: nowrap;
+}
+.be-preview__skip {
+  color: var(--bv-danger);
+}
+.be-preview__note,
+.be-preview__foot {
+  margin: 0;
+  font-size: var(--bv-text-xs);
+}
+/* Previews keep bonk's exact size: never shrink or stretch them. */
+.be-preview canvas {
+  flex: none;
+  max-width: none;
+}
+.be-preview__item,
+.be-preview__images {
+  flex: none;
+}
