@@ -63,6 +63,8 @@ function MoreMenu({ items }) {
       <button
         className="bv-btn bv-btn--primary"
         type="button"
+        data-tour="share"
+        title="Copy, wear or publish this skin"
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen(!open)}
@@ -134,10 +136,10 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
             onChange={(e) => skinName.setName(e.target.value)}
           />
         </label>
-        <button className="bv-btn bv-btn--icon" type="button" aria-label="Undo" onClick={shapes.undo}>
+        <button className="bv-btn bv-btn--icon" type="button" aria-label={withKey("Undo", "undo", null, keymap)} title={withKey("Undo", "undo", " · ", keymap)} onClick={shapes.undo}>
           <Icon name="undo" />
         </button>
-        <button className="bv-btn bv-btn--icon" type="button" aria-label="Redo" onClick={shapes.redo}>
+        <button className="bv-btn bv-btn--icon" type="button" aria-label={withKey("Redo", "redo", null, keymap)} title={withKey("Redo", "redo", " · ", keymap)} onClick={shapes.redo}>
           <Icon name="redo" />
         </button>
         <MoreMenu
@@ -187,7 +189,7 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
             Some shapes will change in bonk.io (see Layers)
           </span>
         )}
-        <button className="bv-btn" type="button" disabled={empty} onClick={copyCode}>
+        <button className="bv-btn" type="button" disabled={empty} onClick={copyCode} title="Copy the skin code, to paste into a bot or another editor">
           Copy code
         </button>
         <button
@@ -202,6 +204,7 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
         <button
           className="bv-btn"
           type="button"
+          data-tour="wear"
           disabled={empty || !!wearBlock}
           onClick={onWear}
           title={wearTitle}

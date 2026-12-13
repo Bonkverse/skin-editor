@@ -111,6 +111,7 @@ export default memo(function SiteHeader({ me }) {
 
         <button
           className="bv-btn bv-btn--icon bv-header__menu-btn"
+          title="Menu"
           type="button"
           aria-expanded="false"
           aria-controls="bv-nav"
@@ -163,6 +164,7 @@ export default memo(function SiteHeader({ me }) {
                 type="button"
                 aria-expanded="false"
                 aria-controls="bv-appearance"
+                title="Appearance"
                 data-bv-toggle=""
               >
                 <Icon name="palette" />
@@ -204,6 +206,7 @@ export default memo(function SiteHeader({ me }) {
                   className="bv-header__link"
                   type="button"
                   aria-label="Account menu"
+                  title="Account menu"
                   aria-expanded="false"
                   aria-controls="bv-account"
                   data-bv-toggle=""

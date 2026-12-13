@@ -14,6 +14,7 @@ import { visibleShapes } from "../engine/layers.js";
 import { PREVIEW_CONTEXTS, TEAMS, physicalSize, makeSafe } from "../engine/bonk/nativePreview.js";
 import { renderNativePreview } from "../engine/render/renderNativePreview.js";
 import Icon from "./Icon.jsx";
+import { titleWith } from "../keymap.js";
 
 const ZOOM_BELOW = 40; // CSS px: previews smaller than this also get a 3× zoom
 const hex = (n) => `#${n.toString(16).padStart(6, "0")}`;
@@ -127,7 +128,7 @@ function NativePreview({ shapes, baseColor, onClose }) {
             </button>
           ))}
         </div>
-        <button className="bv-btn bv-btn--icon bv-btn--ghost" type="button" aria-label="Close the preview (P)" title="Close · P" onClick={onClose}>
+        <button className="bv-btn bv-btn--icon bv-btn--ghost" type="button" aria-label={titleWith("Close the preview", "preview")} title={titleWith("Close", "preview")} onClick={onClose}>
           <Icon name="close" />
         </button>
       </div>

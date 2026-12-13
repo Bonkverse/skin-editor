@@ -1616,3 +1616,80 @@ kbd {
   padding: 2px var(--bv-space-2);
   font-size: var(--bv-text-sm);
 }
+
+/* Help (HelpPanel.jsx) */
+.be-help__list {
+  margin: 0;
+}
+.be-help__list dd {
+  margin: 0;
+}
+.be-help__does {
+  flex: 1.2;
+  color: var(--bv-muted);
+  font-size: var(--bv-text-sm);
+  text-align: right;
+}
+.be-help__kbd {
+  padding: 2px var(--bv-space-2);
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius-sm);
+  background: var(--bv-inset);
+  font-family: var(--bv-mono);
+  font-size: var(--bv-text-xs);
+  font-weight: 400;
+}
+.be-help__tips {
+  display: grid;
+  gap: var(--bv-space-2);
+  margin: 0;
+  padding-left: var(--bv-space-4);
+  font-size: var(--bv-text-sm);
+}
+
+/* First-visit tour (Tour.jsx) */
+.be-tour {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  pointer-events: none;
+}
+.be-tour__ring {
+  position: fixed;
+  border: 2px solid var(--bv-action);
+  border-radius: var(--bv-radius);
+  transition: all 0.2s ease;
+}
+.be-tour__card {
+  position: fixed;
+  display: grid;
+  gap: var(--bv-space-2);
+  width: min(300px, calc(100vw - 24px));
+  padding: var(--bv-space-3) var(--bv-space-4);
+  border: 1px solid var(--bv-action);
+  border-radius: var(--bv-radius);
+  background: var(--bv-card);
+  box-shadow: var(--bv-card-shadow);
+  pointer-events: auto;
+}
+.be-tour__count {
+  margin: 0;
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+}
+.be-tour__text {
+  margin: 0;
+  font-size: var(--bv-text-sm);
+}
+.be-tour__actions {
+  justify-content: space-between;
+}
+.be-tour__nav {
+  display: flex;
+  gap: var(--bv-space-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .be-tour__ring {
+    transition: none;
+  }
+}

@@ -7,7 +7,7 @@ import { useRef } from "react";
 import { BONK_UNIT_PX } from "../engine/bonk/constants.js";
 import NumberField from "./NumberField.jsx";
 import Icon from "./Icon.jsx";
-import { keyFor, modFor } from "../keymap.js";
+import { keyFor, modFor, titleWith } from "../keymap.js";
 
 const round = (v, places) => Math.round(v * 10 ** places) / 10 ** places;
 
@@ -66,7 +66,7 @@ export function ImageStart({ image }) {
       {ov.src ? (
         <div className="be-row">
           <img className="be-image-thumb" src={ov.src} alt="" />
-          <button className="bv-btn be-btn--sm" type="button" onClick={image.startEditing} title="Edit image · O">
+          <button className="bv-btn be-btn--sm" type="button" onClick={image.startEditing} title={titleWith("Edit image", "editImage")}>
             Edit image
           </button>
           <button
@@ -74,6 +74,7 @@ export function ImageStart({ image }) {
             type="button"
             aria-pressed={ov.visible}
             aria-label={ov.visible ? "Hide the image" : "Show the image"}
+            title={ov.visible ? "Hide the image (only shown here)" : "Show the image"}
             onClick={() => image.update({ visible: !ov.visible })}
           >
             <Icon name={ov.visible ? "eye" : "eyeOff"} size={16} />
@@ -103,7 +104,7 @@ export function ImagePanel({ image, setBaseColor }) {
     <section className="be-inspector" aria-label="Reference image">
       <div className="be-panel-head">
         <h2 className="be-panel-title">Reference image</h2>
-        <button className="bv-btn bv-btn--primary be-btn--sm" type="button" title="Back to the shapes · Esc or O" onClick={image.stopEditing}>
+        <button className="bv-btn bv-btn--primary be-btn--sm" type="button" title={titleWith("Back to the shapes", "deselect", "editImage")} onClick={image.stopEditing}>
           Done
         </button>
       </div>
@@ -156,10 +157,10 @@ export function ImagePanel({ image, setBaseColor }) {
         <button className="bv-btn be-btn--sm" type="button" onClick={image.fit}>
           Fit to ball
         </button>
-        <button className="bv-btn be-btn--sm" type="button" disabled={!image.canUndo} onClick={image.undo} aria-label="Undo image change">
+        <button className="bv-btn be-btn--sm" type="button" disabled={!image.canUndo} onClick={image.undo} aria-label="Undo image change" title={keyFor("undo") ? `Undo image change · ${keyFor("undo")}` : "Undo image change"}>
           <Icon name="undo" size={16} />
         </button>
-        <button className="bv-btn be-btn--sm" type="button" disabled={!image.canRedo} onClick={image.redo} aria-label="Redo image change">
+        <button className="bv-btn be-btn--sm" type="button" disabled={!image.canRedo} onClick={image.redo} aria-label="Redo image change" title={keyFor("redo") ? `Redo image change · ${keyFor("redo")}` : "Redo image change"}>
           <Icon name="redo" size={16} />
         </button>
       </div>

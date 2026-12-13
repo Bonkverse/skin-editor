@@ -16,6 +16,7 @@ import { BONK_MAX_LAYERS } from "../engine/bonk/validate.js";
 import { moveTo } from "../engine/layers.js";
 import { thumbBackground } from "./thumbColors.js";
 import Icon from "./Icon.jsx";
+import { titleWith } from "../keymap.js";
 
 // getShapes() returns the live shapes API: this list skips redraws during
 // drags (see the memo below), so its actions must not use a stale copy.
@@ -29,7 +30,7 @@ function ImageRow({ image }) {
         className="be-layer"
         aria-pressed={image.overlayMode}
         onClick={() => (image.overlayMode ? image.stopEditing() : image.startEditing())}
-        title={`${image.overlayMode ? "Back to the shapes · Esc" : "Edit the reference image · O"} (not in the skin)`}
+        title={`${image.overlayMode ? titleWith("Back to the shapes", "deselect") : titleWith("Edit the reference image", "editImage")} (not in the skin)`}
       >
         <img className="be-thumb be-thumb--sm be-image-thumb--sm" src={ov.src} alt="" />
         <span className="be-layer__name">Reference image</span>
@@ -39,6 +40,7 @@ function ImageRow({ image }) {
         className="be-layer__toggle"
         aria-pressed={ov.visible}
         aria-label={ov.visible ? "Hide the reference image" : "Show the reference image"}
+        title={ov.visible ? "Hide the reference image" : "Show the reference image"}
         onClick={() => image.update({ visible: !ov.visible })}
       >
         <Icon name={ov.visible ? "eye" : "eyeOff"} size={16} />

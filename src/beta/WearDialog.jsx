@@ -148,7 +148,7 @@ export default function WearDialog({ buildSkin, me, onClose }) {
           <h2 id="be-wear-title" className="be-panel-title">
             Wear on bonk.io
           </h2>
-          <button className="bv-btn bv-btn--icon bv-btn--ghost" type="button" aria-label="Close" onClick={onClose} disabled={busy}>
+          <button className="bv-btn bv-btn--icon bv-btn--ghost" type="button" aria-label="Close" title="Close · Esc" onClick={onClose} disabled={busy}>
             <Icon name="close" />
           </button>
         </div>
