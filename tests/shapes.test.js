@@ -8,15 +8,15 @@ import { TOTAL_BONK_SHAPES } from "../src/engine/bonk/constants.js";
 import { decodeSkinCode } from "../src/engine/bonk/decode/decodeSkinNode.js";
 import { renderSkinToSVGFromBonk } from "../src/engine/render/renderSkinToSVGFromBonk.js";
 import { loadAndNormalizeSvgNode } from "../src/engine/shapes/loadSvgNode.js";
-
-const centers = JSON.parse(fs.readFileSync("src/engine/shapes/shapeCenters.json", "utf-8"));
+import { svgBoxFromText } from "../src/engine/shapes/svgBox.js";
 
 // The renderer skips a layer whose shape it doesn't have, without an error,
 // so a missing file or center shows up only as a skin with a layer gone.
-test("every shape the editor offers has an SVG file and a center", () => {
+test("every shape the editor offers has an SVG file with a size", () => {
   for (let id = 1; id <= TOTAL_BONK_SHAPES; id++) {
-    assert.ok(fs.existsSync(path.join("public/output_shapes", `${id}.svg`)), `shape ${id}: no SVG`);
-    assert.ok(centers[id], `shape ${id}: no entry in shapeCenters.json`);
+    const file = path.join("public/output_shapes", `${id}.svg`);
+    assert.ok(fs.existsSync(file), `shape ${id}: no SVG`);
+    assert.ok(svgBoxFromText(fs.readFileSync(file, "utf8")), `shape ${id}: no width/height or viewBox`);
   }
 });
 
@@ -45,6 +45,5 @@ test("shapes 14, 72, 75, 79, 81 and 85 use bonk's SVG boxes", () => {
     const svg = fs.readFileSync(path.join("public/output_shapes", `${id}.svg`), "utf8");
     assert.equal(parseFloat(svg.match(/width="([\d.]+)/)[1]), w, `shape ${id} width`);
     assert.equal(parseFloat(svg.match(/height="([\d.]+)/)[1]), h, `shape ${id} height`);
-    assert.deepEqual(centers[id], { cx: w / 2, cy: h / 2 }, `shape ${id} center`);
   }
 });
