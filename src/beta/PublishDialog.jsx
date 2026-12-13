@@ -114,7 +114,8 @@ export default function PublishDialog({
       else setMessage(data.error || "Publishing didn't work. Try again.");
       return;
     }
-    const skin = data.skin;
+    // page_url comes with bonkverse PR 218; before it, the share link.
+    const skin = { ...data.skin, page_url: data.skin.page_url || data.skin.share_url };
     if (tab) tab.location.href = skin.page_url;
     onPublished({ id: skin.id, name: skin.name });
     setResult({
