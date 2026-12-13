@@ -3,10 +3,9 @@
 // skin editor layout (RFC-0005)"): shared header, toolbar, shape shelf on the
 // left, canvas in the middle, inspector and layers on the right.
 //
-// What's deliberately missing until later phases: shape names and tags
-// (phase 1), separate scale/rotate handles (phase 1), Wear/Publish in the
-// beta itself (phase 2; for now they hand the skin to the current editor),
-// cloud drafts and versions (phase 2; this browser autosaves, see draft.js).
+// Still to come (RFC-0005 phase 2): cloud drafts and versions (this browser
+// autosaves, see draft.js), opening codes and links, Open in editor with
+// remix credit, PNG/SVG export.
 import { useCallback, useMemo, useEffect, useRef, useState } from "react";
 import { loadAllSvgs } from "../engine/shapes/loadAllSvgs.js";
 import { svgCache } from "../engine/shapes/svgCache.js";
@@ -42,6 +41,8 @@ import { useMediaQuery } from "./useMediaQuery.js";
 import { panelInsets, readLayout, togglePanels, writeLayout } from "./layoutPrefs.js";
 import ViewMenu from "./ViewMenu.jsx";
 import WearDialog from "./WearDialog.jsx";
+import PublishDialog from "./PublishDialog.jsx";
+import { renderSkinToSVG } from "../engine/render/renderSkinToSVG.js";
 import NativePreview from "./NativePreview.jsx";
 import ShortcutsDialog from "./ShortcutsDialog.jsx";
 import HelpPanel from "./HelpPanel.jsx";
@@ -135,11 +136,15 @@ export default function BetaEditor() {
   // can be restored. `loaded` holds autosave off until this has run.
   const [loaded, setLoaded] = useState(false);
   const [previous, setPrevious] = useState(null); // { name, baseColor, shapes } | null
+  // The published skin this one is linked to (after Publish), so the next
+  // Publish can update it: { id, name } | null. Kept with the autosave.
+  const [published, setPublished] = useState(null);
 
   function show(draft) {
     skinName.setName(draft.name);
     setBaseColor(draft.baseColor);
     shapes.replaceShapes(draft.shapes); // a fresh undo history for each skin opened
+    setPublished(draft.published ?? null);
     clearRasterCache();
     warmRasterCache(draft.shapes, svgCache);
   }
@@ -178,12 +183,12 @@ export default function BetaEditor() {
   // Autosave: a moment after the last change, and when the tab is hidden.
   const [saved, setSaved] = useState(null); // { ok, at } | null
   const latest = useRef(null);
-  latest.current = { name: skinName.resolved(), baseColor, shapes: shapes.shapes };
+  latest.current = { name: skinName.resolved(), baseColor, shapes: shapes.shapes, published };
   useEffect(() => {
     if (!loaded) return;
     const t = setTimeout(() => setSaved({ ok: writeDraft(latest.current), at: Date.now() }), 400);
     return () => clearTimeout(t);
-  }, [loaded, shapes.shapes, baseColor, skinName.name]);
+  }, [loaded, shapes.shapes, baseColor, skinName.name, published]);
   useEffect(() => {
     if (!loaded) return;
     const flush = () => {
@@ -357,6 +362,22 @@ export default function BetaEditor() {
   const buildWearSkin = useCallback(() => editorToSkin(visibleShapes(shapesLive.current.shapes), baseLive.current), []);
   const [wearOpen, setWearOpen] = useState(false);
   const openWear = useCallback(() => setWearOpen(true), []);
+  // Publish (PublishDialog): the code and the SVG the server draws images from.
+  const [publishOpen, setPublishOpen] = useState(false);
+  const openPublish = useCallback(() => setPublishOpen(true), []);
+  const buildPublish = useCallback(() => {
+    const visible = visibleShapes(shapesLive.current.shapes);
+    return { code: buildCode(), svg: renderSkinToSVG(visible, baseLive.current) };
+  }, [buildCode]);
+  const onPublished = useCallback(
+    (skin) => {
+      setPublished(skin);
+      skinName.setName(skin.name);
+    },
+    // skinName's setter is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
   const overLimit = count > BONK_MAX_LAYERS;
 
   // The canvas and its overlays; the same on desktop and phones.
@@ -435,7 +456,7 @@ export default function BetaEditor() {
   return (
     <div className={`be-app ${phone ? "be-app--phone" : ""}`}>
       <SiteHeader me={me} />
-      <Toolbar shapes={shapes} buildCode={buildCode} skinName={skinName} report={report} saved={saved} compact={phone} onWear={openWear} keymap={keymap} />
+      <Toolbar shapes={shapes} buildCode={buildCode} skinName={skinName} report={report} saved={saved} compact={phone} onWear={openWear} onPublish={openPublish} keymap={keymap} />
       {previous && (
         <div className="be-notice" role="status">
           <span>
@@ -544,6 +565,19 @@ export default function BetaEditor() {
         />
       )}
       {shortcutsOpen && <ShortcutsDialog prefs={keyPrefs} setPrefs={setKeyPrefs} onClose={() => setShortcutsOpen(false)} />}
+      {publishOpen && (
+        <PublishDialog
+          me={me}
+          name={skinName.resolved()}
+          shapes={visibleShapes(shapes.shapes)}
+          personal={personal}
+          wearErrors={report?.wear?.errors ?? []}
+          published={published}
+          build={buildPublish}
+          onPublished={onPublished}
+          onClose={() => setPublishOpen(false)}
+        />
+      )}
       {wearOpen && <WearDialog buildSkin={buildWearSkin} me={me} onClose={() => setWearOpen(false)} />}
       {quickAdd && svgsReady && <QuickAdd onAdd={addShape} onClose={() => setQuickAdd(false)} recent={recent} personal={personal} />}
       <Toasts />

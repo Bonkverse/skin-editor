@@ -1,18 +1,10 @@
 // The editor's toolbar: the skin's name, whether it's saved, undo/redo, and
 // getting the skin out.
-// Wear happens here (WearDialog). Publish comes to the beta in phase 2
-// (RFC-0005); until then it opens the skin in the current editor.
+// Wear (WearDialog) and Publish (PublishDialog, RFC-0005 2A) open dialogs.
 import { memo, useEffect, useRef, useState } from "react";
 import { toast } from "../utils/toast";
 import Icon from "./Icon.jsx";
 import { keyFor } from "../keymap.js";
-
-// The current editor: editor.bonkverse.io from the beta's own address,
-// otherwise this host's / (local dev, or /beta.html before DNS).
-function currentEditorUrl(code) {
-  const base = location.hostname.startsWith("beta.") ? "https://editor.bonkverse.io/" : "/";
-  return `${base}?skin=${code}`;
-}
 
 async function copy(text, what) {
   try {
@@ -101,7 +93,7 @@ function withKey(text, action, sep = null, km) {
   return sep ? `${text}${sep}${k}` : `${text} (${k})`;
 }
 
-export default function Toolbar({ shapes, buildCode, skinName, report, saved, compact = false, onWear, keymap }) {
+export default function Toolbar({ shapes, buildCode, skinName, report, saved, compact = false, onWear, onPublish, keymap }) {
   const empty = shapes.shapes.every((s) => s.hidden); // nothing would go into the skin
   const issues = report && !report.ok;
   // Wear refuses skins bonk would change or show only as the base colour
@@ -116,10 +108,6 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
       {hidden} hidden shape{hidden > 1 ? "s" : ""} won't be in the skin
     </span>
   );
-
-  function openInCurrentEditor() {
-    window.open(currentEditorUrl(buildCode()), "_blank", "noopener");
-  }
 
   const copyCode = () => copy(decodeURIComponent(buildCode()), "Skin code");
   const copyLink = () => copy(`https://editor.bonkverse.io/?skin=${buildCode()}`, "Link");
@@ -147,7 +135,7 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
             ["Copy code", copyCode, empty],
             ["Copy link", copyLink, empty],
             [wearBlock ? "Wear (not wearable: see Layers)" : "Wear", onWear, empty || !!wearBlock],
-            ["Publish (opens the current editor)", openInCurrentEditor, empty],
+            ["Publish", onPublish, empty],
           ]}
         />
         <div className="be-toolbar__status">
@@ -215,10 +203,10 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
           className="bv-btn bv-btn--primary"
           type="button"
           disabled={empty}
-          onClick={openInCurrentEditor}
-          title="Publish comes to the beta soon. For now this opens the skin in the current editor, which can publish it."
+          onClick={onPublish}
+          title="Publish it on Bonkverse, or update a skin you published from here"
         >
-          Publish <Icon name="external" size={16} />
+          Publish
         </button>
       </div>
     </div>

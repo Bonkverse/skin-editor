@@ -18,7 +18,7 @@ test("a draft round-trips through storage", () => {
   const storage = memoryStorage();
   const state = { name: "Sunny", baseColor: "#123456", shapes: [shape(), shape({ id: 14, color: "#00ff00" })] };
   assert.equal(writeDraft(state, "k", storage), true);
-  assert.deepEqual(readDraft("k", storage), state);
+  assert.deepEqual(readDraft("k", storage), { ...state, published: null });
 });
 
 test("nothing stored, junk, or another version reads as no draft", () => {
