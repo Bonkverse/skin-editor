@@ -35,6 +35,8 @@ export const ACTIONS = [
   { id: "quickAdd", label: "Quick add a shape", group: "View", beta: true },
   { id: "togglePanels", label: "Hide or show panels", group: "View", beta: true },
   { id: "preview", label: "bonk.io preview", group: "View", beta: true },
+  { id: "save", label: "Save a version", group: "Edit", beta: true },
+  { id: "openSkins", label: "Your skins", group: "View", beta: true },
   { id: "help", label: "Help", group: "View", beta: true },
 ];
 
@@ -63,6 +65,8 @@ const DEFAULT_KEYS = {
   quickAdd: ["Q"],
   togglePanels: ["\\"],
   preview: ["P"],
+  save: ["Ctrl+S"],
+  openSkins: ["Ctrl+O"],
   help: ["?"],
 };
 

@@ -16,7 +16,24 @@ async function copy(text, what) {
 }
 
 // memo: formatting the time is slow enough to show up on every drag frame.
-const SaveStatus = memo(function SaveStatus({ saved }) {
+// cloud: the account copy's status (useCloudDraft); "off" when signed out.
+const CLOUD = {
+  saving: ["Saving…", "Saving to your Bonkverse account."],
+  saved: ["Saved to your account", "In your Bonkverse account and this browser. Ctrl+S keeps a version to go back to."],
+  offline: ["Saved in this browser", "Couldn't reach Bonkverse: it's kept here and saved to your account when it can."],
+  full: ["Saved in this browser", "Your account has 50 drafts. Delete some in Your skins to save this one there."],
+  conflict: ["Changed elsewhere", "This skin was changed in another tab or on another device."],
+};
+const SaveStatus = memo(function SaveStatus({ saved, cloud = "off" }) {
+  if (cloud !== "off" && CLOUD[cloud]) {
+    const [text, title] = CLOUD[cloud];
+    const warn = cloud === "offline" || cloud === "full" || cloud === "conflict";
+    return (
+      <span className={`be-save ${warn ? "be-save--failed" : ""}`} role="status" title={title}>
+        {text}
+      </span>
+    );
+  }
   if (!saved) return null;
   if (!saved.ok) {
     return (
@@ -93,7 +110,7 @@ function withKey(text, action, sep = null, km) {
   return sep ? `${text}${sep}${k}` : `${text} (${k})`;
 }
 
-export default function Toolbar({ shapes, buildCode, skinName, report, saved, compact = false, onWear, onPublish, keymap }) {
+export default function Toolbar({ shapes, buildCode, skinName, report, saved, compact = false, onWear, onPublish, onSkins, cloud, keymap }) {
   const empty = shapes.shapes.every((s) => s.hidden); // nothing would go into the skin
   const issues = report && !report.ok;
   // Wear refuses skins bonk would change or show only as the base colour
@@ -115,6 +132,9 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
   if (compact) {
     return (
       <div className="be-toolbar be-toolbar--compact" role="toolbar" aria-label="Skin">
+        <button className="bv-btn be-btn--sm" type="button" onClick={onSkins} title="Your skins">
+          Skins
+        </button>
         <label className="be-name">
           <span className="bv-visually-hidden">Skin name</span>
           <input
@@ -140,7 +160,7 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
         />
         <div className="be-toolbar__status">
           <span className="be-badge">Beta</span>
-          <SaveStatus saved={saved} />
+          <SaveStatus saved={saved} cloud={cloud} />
           {issues && <span className="be-warn">Some shapes will change in bonk.io</span>}
           {hiddenNote}
         </div>
@@ -150,6 +170,9 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
 
   return (
     <div className="be-toolbar" role="toolbar" aria-label="Skin">
+      <button className="bv-btn be-btn--sm" type="button" data-tour="skins" title={withKey("Your skins: new, drafts, versions", "openSkins", " · ", keymap)} onClick={onSkins}>
+        Skins
+      </button>
       <label className="be-name">
         <span className="bv-visually-hidden">Skin name</span>
         <input
@@ -160,7 +183,7 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
         />
       </label>
       <span className="be-badge">Beta</span>
-      <SaveStatus saved={saved} />
+      <SaveStatus saved={saved} cloud={cloud} />
 
       <span className="be-divider" aria-hidden="true"></span>
       <button className="bv-btn bv-btn--icon" type="button" aria-label={withKey("Undo", "undo", null, keymap)} title={withKey("Undo", "undo", " · ", keymap)} onClick={shapes.undo}>

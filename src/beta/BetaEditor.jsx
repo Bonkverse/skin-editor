@@ -42,6 +42,8 @@ import { panelInsets, readLayout, togglePanels, writeLayout } from "./layoutPref
 import ViewMenu from "./ViewMenu.jsx";
 import WearDialog from "./WearDialog.jsx";
 import PublishDialog from "./PublishDialog.jsx";
+import SkinsDialog from "./SkinsDialog.jsx";
+import { useCloudDraft } from "./useCloudDraft.js";
 import { renderSkinToSVG } from "../engine/render/renderSkinToSVG.js";
 import NativePreview from "./NativePreview.jsx";
 import ShortcutsDialog from "./ShortcutsDialog.jsx";
@@ -313,7 +315,14 @@ export default function BetaEditor() {
   useEffect(() => {
     function onKey(e) {
       const hit = matchAction(e, keymapRef.current);
-      if (!hit || !["quickAdd", "togglePanels", "preview", "help"].includes(hit.action)) return;
+      if (!hit || !["quickAdd", "togglePanels", "preview", "help", "save", "openSkins"].includes(hit.action)) return;
+      // Save and Your skins work while typing too (Ctrl+S would save the page).
+      if (hit.action === "save" || hit.action === "openSkins") {
+        e.preventDefault();
+        if (hit.action === "save") saveNowRef.current();
+        else setSkinsOpen(true);
+        return;
+      }
       const t = document.activeElement;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       e.preventDefault();
@@ -369,15 +378,54 @@ export default function BetaEditor() {
     const visible = visibleShapes(shapesLive.current.shapes);
     return { code: buildCode(), svg: renderSkinToSVG(visible, baseLive.current) };
   }, [buildCode]);
+  const publishedNow = useRef(false);
   const onPublished = useCallback(
     (skin) => {
       setPublished(skin);
       skinName.setName(skin.name);
+      publishedNow.current = true; // the account's draft keeps a version (below)
     },
     // skinName's setter is stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
+
+  // Cloud drafts (RFC-0005 2B): signed in, the skin is kept in the account
+  // too, with versions. It follows the browser autosave (saved.at changes a
+  // moment after each edit), so drags don't recompute anything.
+  const cloud = useCloudDraft({
+    account: me?.user?.username ?? null,
+    loaded,
+    getState: () => latest.current,
+    // The code a state would publish as (hidden shapes left out), for thumbnails.
+    codeOf: (state) => encodeSkin(editorToSkin(visibleShapes(state.shapes), state.baseColor)),
+    show,
+    change: saved?.at,
+    onPreviousUploaded: () => setPrevious(null),
+  });
+  const cloudPush = cloud.push;
+  useEffect(() => {
+    if (!publishedNow.current) return;
+    publishedNow.current = false;
+    cloudPush("publish");
+  }, [published, cloudPush]);
+  const [skinsOpen, setSkinsOpen] = useState(false);
+  const newSkin = useCallback(
+    () => cloud.startNew({ name: DEFAULT_NAME, baseColor: DEFAULT_BASE, shapes: [], published: null }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cloud.startNew]
+  );
+  // Ctrl+S: keep a version now (signed in), or say where the skin is kept.
+  const saveNow = useCallback(async () => {
+    if (!me?.user) {
+      toast("Saved in this browser. Sign in to keep drafts and versions in your account.", { type: "info", duration: 3500 });
+      return;
+    }
+    const reply = await cloudPush("save");
+    if (reply?.ok) toast(reply.version ? `Saved · version ${reply.version.number}` : "Saved", { type: "success", duration: 1800 });
+  }, [me, cloudPush]);
+  const saveNowRef = useRef(saveNow);
+  saveNowRef.current = saveNow;
   const overLimit = count > BONK_MAX_LAYERS;
 
   // The canvas and its overlays; the same on desktop and phones.
@@ -456,7 +504,21 @@ export default function BetaEditor() {
   return (
     <div className={`be-app ${phone ? "be-app--phone" : ""}`}>
       <SiteHeader me={me} />
-      <Toolbar shapes={shapes} buildCode={buildCode} skinName={skinName} report={report} saved={saved} compact={phone} onWear={openWear} onPublish={openPublish} keymap={keymap} />
+      <Toolbar shapes={shapes} buildCode={buildCode} skinName={skinName} report={report} saved={saved} compact={phone} onWear={openWear} onPublish={openPublish} onSkins={() => setSkinsOpen(true)} cloud={cloud.status} keymap={keymap} />
+      {cloud.status === "conflict" && cloud.conflict && (
+        <div className="be-notice be-notice--warn" role="alert">
+          <span>
+            <strong>{cloud.conflict.name}</strong> was changed in another tab or on another device since this copy was saved. Which one do
+            you want to keep?
+          </span>
+          <button className="bv-btn be-btn--sm" type="button" onClick={() => cloud.resolve("theirs")}>
+            The other one
+          </button>
+          <button className="bv-btn be-btn--sm" type="button" onClick={() => cloud.resolve("mine")}>
+            This one
+          </button>
+        </div>
+      )}
       {previous && (
         <div className="be-notice" role="status">
           <span>
@@ -565,6 +627,16 @@ export default function BetaEditor() {
         />
       )}
       {shortcutsOpen && <ShortcutsDialog prefs={keyPrefs} setPrefs={setKeyPrefs} onClose={() => setShortcutsOpen(false)} />}
+      {skinsOpen && (
+        <SkinsDialog
+          me={me}
+          currentId={cloud.draftId}
+          onOpen={cloud.open}
+          onNew={newSkin}
+          onRestore={cloud.restore}
+          onClose={() => setSkinsOpen(false)}
+        />
+      )}
       {publishOpen && (
         <PublishDialog
           me={me}

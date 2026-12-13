@@ -1766,3 +1766,54 @@ kbd {
 .be-publish__warn {
   color: var(--bv-danger);
 }
+
+/* Cloud drafts: a conflict between this copy and the account's */
+.be-notice--warn {
+  border-color: var(--bv-danger);
+}
+
+/* Your skins (SkinsDialog.jsx) */
+.be-skins__list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.be-skins__row {
+  display: flex;
+  align-items: center;
+  gap: var(--bv-space-3);
+  padding: var(--bv-space-2) 0;
+  border-bottom: 1px solid var(--bv-divider);
+}
+.be-skins__row--current .be-skins__name {
+  color: var(--bv-heading);
+}
+.be-skins__thumb {
+  display: inline-block;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--bv-inset);
+}
+.be-skins__name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--bv-text-sm);
+  overflow-wrap: anywhere;
+}
+.be-skins__name small {
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+}
+.be-skins__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--bv-space-1);
+}
