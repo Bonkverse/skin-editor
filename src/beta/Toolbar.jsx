@@ -1,7 +1,7 @@
 // The editor's toolbar: the skin's name, whether it's saved, undo/redo, and
 // getting the skin out.
-// Wear and Publish come to the beta in phase 2 (RFC-0005); until then they
-// open the skin in the current editor, which has both.
+// Wear happens here (WearDialog). Publish comes to the beta in phase 2
+// (RFC-0005); until then it opens the skin in the current editor.
 import { memo, useEffect, useRef, useState } from "react";
 import { toast } from "../utils/toast";
 import Icon from "./Icon.jsx";
@@ -91,7 +91,7 @@ function MoreMenu({ items }) {
   );
 }
 
-export default function Toolbar({ shapes, buildCode, skinName, report, saved, compact = false }) {
+export default function Toolbar({ shapes, buildCode, skinName, report, saved, compact = false, onWear }) {
   const empty = shapes.shapes.every((s) => s.hidden); // nothing would go into the skin
   const issues = report && !report.ok;
   // Wear refuses skins bonk would change or show only as the base colour
@@ -99,7 +99,7 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
   const wearBlock = report?.wear && !report.wear.ok ? report.wear.errors[0].msg : null;
   const wearTitle = wearBlock
     ? `Can't wear this: ${wearBlock}. You can still copy or publish it.`
-    : "Wear comes to the beta soon. For now this opens the skin in the current editor, which can wear it.";
+    : "Put this skin on your bonk.io account";
   const hidden = shapes.shapes.filter((s) => s.hidden).length;
   const hiddenNote = hidden > 0 && (
     <span className="be-meta" role="status" title="Hidden shapes stay in the editor; show them to put them back in the skin.">
@@ -136,7 +136,7 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
           items={[
             ["Copy code", copyCode, empty],
             ["Copy link", copyLink, empty],
-            [wearBlock ? "Wear (not wearable: see Layers)" : "Wear (opens the current editor)", openInCurrentEditor, empty || !!wearBlock],
+            [wearBlock ? "Wear (not wearable: see Layers)" : "Wear", onWear, empty || !!wearBlock],
             ["Publish (opens the current editor)", openInCurrentEditor, empty],
           ]}
         />
@@ -195,10 +195,10 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
           className="bv-btn"
           type="button"
           disabled={empty || !!wearBlock}
-          onClick={openInCurrentEditor}
+          onClick={onWear}
           title={wearTitle}
         >
-          Wear <Icon name="external" size={16} />
+          Wear
         </button>
         <button
           className="bv-btn bv-btn--primary"

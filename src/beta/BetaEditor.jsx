@@ -41,6 +41,7 @@ import { readPersonal, writePersonal } from "./personal.js";
 import { useMediaQuery } from "./useMediaQuery.js";
 import { panelInsets, readLayout, togglePanels, writeLayout } from "./layoutPrefs.js";
 import ViewMenu from "./ViewMenu.jsx";
+import WearDialog from "./WearDialog.jsx";
 import NativePreview from "./NativePreview.jsx";
 import Icon from "./Icon.jsx";
 import {
@@ -319,6 +320,10 @@ export default function BetaEditor() {
     () => encodeSkin(editorToSkin(visibleShapes(shapesLive.current.shapes), baseLive.current)),
     []
   );
+  // Wear (WearDialog): the final skin, hidden shapes left out.
+  const buildWearSkin = useCallback(() => editorToSkin(visibleShapes(shapesLive.current.shapes), baseLive.current), []);
+  const [wearOpen, setWearOpen] = useState(false);
+  const openWear = useCallback(() => setWearOpen(true), []);
   const overLimit = count > BONK_MAX_LAYERS;
 
   // The canvas and its overlays; the same on desktop and phones.
@@ -387,7 +392,7 @@ export default function BetaEditor() {
   return (
     <div className={`be-app ${phone ? "be-app--phone" : ""}`}>
       <SiteHeader me={me} />
-      <Toolbar shapes={shapes} buildCode={buildCode} skinName={skinName} report={report} saved={saved} compact={phone} />
+      <Toolbar shapes={shapes} buildCode={buildCode} skinName={skinName} report={report} saved={saved} compact={phone} onWear={openWear} />
       {previous && (
         <div className="be-notice" role="status">
           <span>
@@ -472,6 +477,7 @@ export default function BetaEditor() {
         </div>
       )}
 
+      {wearOpen && <WearDialog buildSkin={buildWearSkin} me={me} onClose={() => setWearOpen(false)} />}
       {quickAdd && svgsReady && <QuickAdd onAdd={addShape} onClose={() => setQuickAdd(false)} recent={recent} personal={personal} />}
       <Toasts />
     </div>

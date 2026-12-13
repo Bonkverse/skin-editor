@@ -24,7 +24,8 @@ export async function apiPost(path, body, { onAuth } = {}) {
     const d = await res.json().catch(() => ({}));
     // Only treat as an auth-gate failure when the server tagged it. A 401 with
     // no `auth` (e.g. wrong bonk password) flows back to the caller as data.
-    if (d.auth) { onAuth?.(d.auth); return { ok: false, handled: true }; }
+    // The reply goes along too: auth="bonk" names the `account` to connect.
+    if (d.auth) { onAuth?.(d.auth, d); return { ok: false, handled: true }; }
     return d;
   }
 
