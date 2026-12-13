@@ -1360,3 +1360,46 @@ kbd {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+
+/* Wear dialog */
+.be-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+}
+.be-dialog__backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--bv-header);
+  opacity: 0.6;
+}
+.be-dialog__box {
+  position: relative;
+  display: grid;
+  gap: var(--bv-space-3);
+  width: min(420px, calc(100vw - 32px));
+  padding: var(--bv-space-4);
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius);
+  background: var(--bv-card);
+  box-shadow: var(--bv-card-shadow);
+}
+.be-dialog__form {
+  display: grid;
+  gap: var(--bv-space-3);
+}
+.be-dialog__actions {
+  justify-content: flex-end;
+}
+.be-dialog__msg {
+  margin: 0;
+  font-size: var(--bv-text-sm);
+}
+.be-dialog__msg--error {
+  color: var(--bv-danger);
+}
+.be-dialog__msg--ok {
+  color: var(--bv-success);
+}
