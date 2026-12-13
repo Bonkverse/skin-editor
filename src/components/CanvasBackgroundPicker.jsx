@@ -2,15 +2,7 @@
 // Top-bar control for the canvas background color (see useCanvasBackground).
 import { useEffect, useRef, useState } from "react";
 import ColorPicker from "./ColorPicker";
-import { DEFAULT_CANVAS_BG } from "../hooks/useCanvasBackground";
-
-const PRESETS = [
-  { name: "Dark (default)", hex: DEFAULT_CANVAS_BG },
-  { name: "Slate", hex: "#2a3542" },
-  { name: "Gray", hex: "#6b7480" },
-  { name: "Light", hex: "#c9d1d9" },
-  { name: "White", hex: "#ffffff" },
-];
+import { CANVAS_PRESETS as PRESETS, DEFAULT_CANVAS_BG } from "../hooks/useCanvasBackground";
 
 export default function CanvasBackgroundPicker({ canvasBg, setCanvasBg, resetCanvasBg }) {
   const [open, setOpen] = useState(false);

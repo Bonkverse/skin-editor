@@ -1,6 +1,6 @@
 // The inspector: the selected shape's colour, position, size and angle in
 // bonk.io units, flips and order. With nothing selected, the ball's base
-// colour. The colour picker is the current editor's (React Aria), restyled
+// colour or, switched to Canvas, the editor area's colour (only for you). The colour picker is the current editor's (React Aria), restyled
 // in beta.css. Eyedropper, palette and layer labels come in phase 3.
 import { memo, useCallback, useRef } from "react";
 import ShapeThumbnail from "../components/ShapeThumbnail";
@@ -9,6 +9,7 @@ import { displayName } from "./personal.js";
 import { ShapeNotes } from "./Mine.jsx";
 import { toBack, toFront } from "../engine/layers.js";
 import ColorPicker from "../components/ColorPicker";
+import { CANVAS_PRESETS, DEFAULT_CANVAS_BG } from "../hooks/useCanvasBackground";
 
 // Redraws only when its colour or handlers change, not on every frame of a
 // drag on the canvas (React Aria's picker is the costliest part of the side).
@@ -23,7 +24,14 @@ import { keyFor } from "../keymap.js";
 // "Flip horizontally · X" with this person's key, or just the label.
 const withKey = (label, action) => (keyFor(action) ? `${label} · ${keyFor(action)}` : label);
 
-export default function Inspector({ shapes, baseColor, setBaseColor, personal, updatePersonal, image }) {
+// The theme's canvas colour as a hex, for the picker when no colour is set.
+function themeCanvas() {
+  const el = document.querySelector(".be-app") ?? document.documentElement;
+  const v = getComputedStyle(el).getPropertyValue("--bv-inset").trim();
+  return /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : DEFAULT_CANVAS_BG;
+}
+
+export default function Inspector({ shapes, baseColor, setBaseColor, personal, updatePersonal, image, canvas = null, colourFor = "ball", setColourFor = () => {} }) {
   const sel = shapes.selectedIndices;
 
   // Stable colour handlers (the shapes API object is new every render).
@@ -54,12 +62,51 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
   if (image?.overlayMode && image.overlay.src) return <ImagePanel image={image} setBaseColor={setBaseColor} />;
 
   if (sel.length === 0) {
+    const onCanvas = colourFor === "canvas" && canvas;
     return (
-      <section className="be-inspector" aria-label="Background">
-        <h2 className="be-panel-title">Background</h2>
-        <Picker key="base" color={baseColor} onPreview={setBaseColor} onCommit={setBaseColor} />
-        <ImageSwatches colors={imageColors} onPick={setBaseColor} label="From the reference image" />
-        <p className="be-panel-note">Select a shape on the ball or in Layers to edit it.</p>
+      <section className="be-inspector" aria-label="Colours">
+        <h2 className="be-panel-title">Colours</h2>
+        {canvas && (
+          <div className="be-segmented" role="radiogroup" aria-label="Which colour">
+            <button type="button" role="radio" aria-checked={!onCanvas} className="be-segmented__btn" title="The skin's base colour: what players see behind your shapes" onClick={() => setColourFor("ball")}>
+              Ball
+            </button>
+            <button type="button" role="radio" aria-checked={!!onCanvas} className="be-segmented__btn" title="The editor area behind the ball: only for you" onClick={() => setColourFor("canvas")}>
+              Canvas
+            </button>
+          </div>
+        )}
+        {onCanvas ? (
+          <>
+            <div className="be-canvas-presets" role="radiogroup" aria-label="Quick canvas colours">
+              {CANVAS_PRESETS.map((p, i) => {
+                const on = i === 0 ? canvas.isDefault : !canvas.isDefault && p.hex === canvas.canvasBg;
+                const name = i === 0 ? "Theme (default)" : p.name;
+                return (
+                  <button
+                    key={p.hex}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    aria-label={name}
+                    title={name}
+                    className={`be-canvas-preset ${i === 0 ? "be-canvas-preset--theme" : ""}`}
+                    style={i === 0 ? undefined : { background: p.hex }}
+                    onClick={() => (i === 0 ? canvas.resetCanvasBg() : canvas.setCanvasBg(p.hex))}
+                  />
+                );
+              })}
+            </div>
+            <Picker key="canvas" color={canvas.isDefault ? themeCanvas() : canvas.canvasBg} onPreview={canvas.setCanvasBg} onCommit={canvas.setCanvasBg} />
+            <p className="be-panel-note">Only for you, in this browser; the current editor uses it too. Your skin doesn't change.</p>
+          </>
+        ) : (
+          <>
+            <Picker key="base" color={baseColor} onPreview={setBaseColor} onCommit={setBaseColor} />
+            <ImageSwatches colors={imageColors} onPick={setBaseColor} label="From the reference image" />
+            <p className="be-panel-note">The ball's base colour is part of the skin. Select a shape on the ball or in Layers to edit it.</p>
+          </>
+        )}
         {image && <ImageStart image={image} />}
       </section>
     );

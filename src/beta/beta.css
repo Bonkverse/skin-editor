@@ -2218,14 +2218,22 @@ kbd {
   from { opacity: 0; transform: scale(0.96); }
   to { opacity: 1; transform: none; }
 }
+/* Every pop-up menu's size (owner, 2026-12-13): never more than 280 px wide
+   or min(480 px, 70% of the screen) tall, and always 16 px inside the
+   window on small screens. Longer menus scroll inside. */
 .be-cmenu {
+  --be-menu-w: min(280px, calc(100vw - 16px));
+  --be-menu-h: min(480px, 70vh, calc(100vh - 16px));
   position: fixed;
   z-index: 120;
   display: grid;
-  min-width: 220px;
-  max-width: 300px;
-  max-height: calc(100vh - 16px);
+  align-content: start;
+  width: max-content;
+  min-width: min(208px, calc(100vw - 16px));
+  max-width: var(--be-menu-w);
+  max-height: var(--be-menu-h);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--bv-space-1);
   border: 1px solid var(--bv-divider);
   border-radius: var(--bv-radius);
@@ -2239,12 +2247,34 @@ kbd {
   padding: var(--bv-space-3);
 }
 .be-cmenu__heading {
-  overflow: hidden;
+  display: flex;
+  gap: var(--bv-space-2);
+  align-items: baseline;
+  min-width: 0;
   padding: var(--bv-space-1) var(--bv-space-2);
   color: var(--bv-muted);
   font-size: var(--bv-text-xs);
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+.be-cmenu__heading-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The icon under the pointer, named (and its key, or why it's off). */
+.be-cmenu__caption {
+  flex-shrink: 0;
+  color: var(--bv-text);
+  animation: be-fade var(--bv-fade) var(--bv-ease-out);
+}
+.be-cmenu__caption--why {
+  color: var(--bv-muted);
+}
+@supports (height: 1dvh) {
+  .be-cmenu {
+    --be-menu-h: min(480px, 70dvh, calc(100dvh - 16px));
+  }
 }
 .be-cmenu__text {
   margin: 0;
@@ -2329,4 +2359,156 @@ kbd {
 /* Phones have no keyboard shortcuts to show. */
 .be-app--phone .be-cmenu__hint {
   display: none;
+}
+
+/* The row of edit icons at the top of a shape's menu. */
+.be-cmenu__icons {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  padding: 2px 0;
+}
+.be-cmenu__icon {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 34px;
+  border: 0;
+  border-radius: var(--bv-radius-sm);
+  background: none;
+  color: var(--bv-text);
+  cursor: pointer;
+  transition: background var(--bv-fade) var(--bv-ease-out);
+}
+.be-cmenu__icon:hover,
+.be-cmenu__icon:focus-visible {
+  outline: none;
+  background: var(--bv-hover);
+}
+.be-cmenu__icon:not([aria-disabled="true"]):active {
+  background: var(--bv-selected);
+  transform: scale(0.94);
+  transition: transform var(--bv-press) var(--bv-ease-out);
+}
+.be-cmenu__icon--danger {
+  color: var(--bv-danger);
+}
+.be-cmenu__icon[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+.be-cmenu__icon[aria-disabled="true"]:hover {
+  background: none;
+}
+/* Named under the icon on phones only, where there's no pointer to hover. */
+.be-cmenu__icon-label {
+  display: none;
+}
+
+/* A submenu's row stays highlighted while its submenu is open. */
+.be-cmenu__item--open {
+  background: var(--bv-hover);
+}
+.be-cmenu__more {
+  margin-left: auto;
+}
+.be-cmenu--sub {
+  z-index: 121;
+  animation: be-fade var(--bv-fade) var(--bv-ease-out);
+}
+.be-cmenu__back {
+  margin-bottom: var(--bv-space-1);
+  border-bottom: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius-sm) var(--bv-radius-sm) 0 0;
+  font-weight: 600;
+}
+.be-cmenu__back .be-cmenu__more {
+  margin-left: 0;
+}
+
+/* Phones: a bottom sheet, full width up to 480 px, slides up from the
+   bottom; the page behind is dimmed and a tap there closes it. */
+.be-cmenu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 119;
+  background: var(--bv-backdrop);
+  animation: be-fade var(--bv-fade) var(--bv-ease-out);
+}
+@keyframes be-sheet-up {
+  from { transform: translate(-50%, 100%); }
+  to { transform: translate(-50%, 0); }
+}
+.be-cmenu.be-cmenu--sheet {
+  --be-menu-w: min(480px, 100vw);
+  top: auto;
+  bottom: 0;
+  left: 50%;
+  width: var(--be-menu-w);
+  max-width: var(--be-menu-w);
+  padding: var(--bv-space-2) var(--bv-space-2) calc(var(--bv-space-3) + env(safe-area-inset-bottom));
+  border-bottom: 0;
+  border-radius: calc(var(--bv-radius) * 1.75) calc(var(--bv-radius) * 1.75) 0 0;
+  transform: translate(-50%, 0);
+  animation: be-sheet-up var(--bv-enter) var(--bv-ease-out);
+}
+.be-cmenu__grab {
+  justify-self: center;
+  width: 36px;
+  height: 4px;
+  margin: 0 0 var(--bv-space-2);
+  border-radius: 2px;
+  background: var(--bv-divider);
+}
+.be-cmenu--sheet .be-cmenu__item {
+  min-height: 44px;
+}
+.be-cmenu--sheet .be-cmenu__icon {
+  gap: 2px;
+  height: 56px;
+}
+.be-cmenu--sheet .be-cmenu__icon-label {
+  display: block;
+  font-size: var(--bv-text-xs);
+}
+.be-cmenu--sheet .be-cmenu__caption,
+.be-cmenu--sheet .be-cmenu__hint {
+  display: none;
+}
+
+/* Canvas colour quick choices (Colours panel, View menu). The first is the
+   theme's own colour, drawn half and half so it reads as "automatic". */
+.be-canvas-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bv-space-2);
+}
+.be-canvas-preset {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--bv-divider);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform var(--bv-press) var(--bv-ease-out), box-shadow var(--bv-fade) var(--bv-ease-out);
+}
+.be-canvas-preset--theme {
+  background: linear-gradient(135deg, var(--bv-inset) 50%, var(--bv-card) 50%);
+}
+.be-canvas-preset:hover {
+  transform: scale(1.08);
+}
+.be-canvas-preset:active {
+  transform: scale(0.94);
+}
+.be-canvas-preset[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--bv-card), 0 0 0 4px var(--bv-link);
+}
+.be-view__swatches {
+  padding: var(--bv-space-1) var(--bv-space-2) var(--bv-space-2);
+}
+.be-view__swatches .be-canvas-preset {
+  width: 24px;
+  height: 24px;
 }
