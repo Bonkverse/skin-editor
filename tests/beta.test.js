@@ -6,6 +6,14 @@ import { test } from "node:test";
 import { shapeFields, fieldPatch } from "../src/beta/units.js";
 import { BONK_UNIT_PX } from "../src/engine/bonk/constants.js";
 
+test("surface colours aren't used for text (they're backgrounds in tokens.css)", () => {
+  // --bv-success is a dark green surface in the default theme: as text it
+  // vanished (the Skins page's "Published" badge, 2026-12-13).
+  const css = fs.readFileSync("src/beta/beta.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const text = css.match(/(?<![-\w])color:\s*var\(--bv-(success|inset|card|selected|hover|input)\)/g) ?? [];
+  assert.deepEqual(text, []);
+});
+
 test("beta.css uses only Bonkverse/ui tokens for colours and fonts", () => {
   const css = fs.readFileSync("src/beta/beta.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.deepEqual(css.match(/#[0-9a-f]{3,8}\b/gi) ?? [], [], "hex colours");

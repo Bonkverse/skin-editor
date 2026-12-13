@@ -1506,7 +1506,8 @@ kbd {
   color: var(--bv-danger);
 }
 .be-dialog__msg--ok {
-  color: var(--bv-success);
+  /* --bv-success is a surface colour, not a text colour (tokens.css). */
+  color: var(--bv-link);
 }
 
 /* View menu: how see-through (25 / 50 / 75 %) */
@@ -1860,7 +1861,7 @@ kbd {
   animation: be-fade var(--bv-fade) var(--bv-ease-out);
 }
 .be-save__tick {
-  color: var(--bv-success);
+  color: var(--bv-link);
   font-weight: 700;
   animation: be-pop var(--bv-pop) var(--bv-ease-out);
 }
@@ -2040,9 +2041,10 @@ kbd {
   top: var(--bv-space-2);
   left: var(--bv-space-2);
   padding: 1px var(--bv-space-2);
+  border: 1px solid var(--bv-link);
   border-radius: var(--bv-radius-pill);
-  background: var(--bv-inset);
-  color: var(--bv-success);
+  background: var(--bv-success);
+  color: var(--bv-text);
   font-size: var(--bv-text-xs);
   font-weight: 600;
 }
