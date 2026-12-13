@@ -13,14 +13,60 @@
 //   wear is tried again (the reply to the login may ask for a bot check, and
 //   may say it switched to another of the player's accounts)
 // - anything else not ok: show its `message` (and wait `retry_after`)
-import { useEffect, useRef, useState } from "react";
-import { apiPost } from "../api/bonkverse.js";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { apiGet, apiPost } from "../api/bonkverse.js";
 import { BONKVERSE_BASE_URL } from "../config/env.js";
 import { encodeWearable } from "../engine/bonk/native.js";
 import Icon from "./Icon.jsx";
+import SkinThumb from "./SkinThumb.jsx";
 import { toast } from "../utils/toast";
 
 const SLOTS = [1, 2, 3, 4, 5];
+
+/**
+ * The account's slots (owner, 2026-12-13): what's in each, with the active
+ * one picked and marked, like the team previews in Export. From
+ * /api/bonk/slots/ (bonkverse skins/views/wear.py wear_slots); without it
+ * (no bonk.io account yet, or offline) the slots show as numbers.
+ */
+function SlotPicker({ slots, active, value, onChange, newCode, disabled }) {
+  const cards = SLOTS.map((n) => ({ number: n, ...(slots?.find((s) => s.number === n) ?? {}) }));
+  const chosen = cards.find((c) => c.number === value);
+  return (
+    <fieldset className="be-slots" disabled={disabled}>
+      <legend className="be-slots__legend">Slot</legend>
+      <div className="be-slots__grid" role="radiogroup" aria-label="Slot to wear in">
+        {cards.map((c) => (
+          <label key={c.number} className={`be-slot ${c.number === active ? "be-slot--active" : ""}`} title={c.number === active ? `Slot ${c.number}: what you wear in game now` : `Slot ${c.number}`}>
+            <input type="radio" name="be-slot" checked={value === c.number} onChange={() => onChange(c.number)} />
+            {slots === undefined ? (
+              <span className="be-thumbimg bv-skeleton be-slot__thumb" aria-hidden="true" />
+            ) : c.skin_code ? (
+              <SkinThumb code={c.skin_code} size={52} className="be-slot__thumb" />
+            ) : (
+              <span className="be-thumbimg be-thumbimg--empty be-slot__thumb be-slot__unknown" aria-hidden="true">
+                {c.number}
+              </span>
+            )}
+            <span className="be-slot__name">Slot {c.number}</span>
+            {c.number === active ? <span className="be-slot__badge">Active</span> : c.default ? <span className="be-slot__note">Default</span> : null}
+          </label>
+        ))}
+      </div>
+      {chosen && (
+        <p className="be-slots__swap" aria-live="polite">
+          {chosen.skin_code && <SkinThumb code={chosen.skin_code} size={28} />}
+          {chosen.skin_code && <span aria-hidden="true">→</span>}
+          {newCode && <SkinThumb code={newCode} size={28} />}
+          <span>
+            {chosen.skin_code ? "Replaces" : "Goes in"} slot {chosen.number}
+            {chosen.number === active ? ", the one you wear in game." : ". Your active slot stays as it is."}
+          </span>
+        </p>
+      )}
+    </fieldset>
+  );
+}
 
 // Cloudflare Turnstile, loaded only when the server asks for a bot check.
 let turnstileLoading = null;
@@ -44,6 +90,38 @@ function loadTurnstile() {
 
 export default function WearDialog({ buildSkin, me, onClose }) {
   const [slot, setSlot] = useState(""); // "" = the account's active slot
+  // The account's slots: undefined while loading, null if unknown.
+  const [slots, setSlots] = useState(me?.user ? undefined : null);
+  const [activeSlot, setActiveSlot] = useState(null);
+  const newCode = useMemo(() => {
+    try {
+      return encodeWearable(buildSkin());
+    } catch {
+      return null;
+    }
+  }, [buildSkin]);
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+  async function loadSlots({ pick = false } = {}) {
+    const reply = await apiGet("/api/bonk/slots/");
+    if (!open.current) return;
+    setSlots(reply?.ok && reply.slots ? reply.slots : null);
+    if (reply?.ok && reply.active_slot) {
+      setActiveSlot(reply.active_slot);
+      // Picked to start with, so Wear goes where they'd expect.
+      if (pick) setSlot((s) => s || reply.active_slot);
+    }
+  }
+  useEffect(() => {
+    if (me?.user) loadSlots({ pick: true });
+    // Once, when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [step, setStep] = useState("ready"); // ready | wearing | signin | connect | done
   const [message, setMessage] = useState(null); // { text, kind: "error" | "ok" | "info" }
   const [account, setAccount] = useState(me?.user?.username ?? "");
@@ -104,6 +182,8 @@ export default function WearDialog({ buildSkin, me, onClose }) {
       return;
     }
     if (data.ok) {
+      // The slot shows its new skin straight away.
+      setSlots((list) => (list ? list.map((x) => (x.number === data.slot ? { ...x, skin_code: code, default: false } : x)) : list));
       setStep("done");
       setMessage({ text: `Applied to slot ${data.slot}.`, kind: "ok" });
       toast(`Skin applied to slot ${data.slot}`, { type: "success" });
@@ -136,6 +216,8 @@ export default function WearDialog({ buildSkin, me, onClose }) {
     setPassword("");
     if (data.switched_to) setMessage({ text: `Connected. Now using ${data.switched_to}.`, kind: "info" });
     await wear();
+    // A newly connected (or switched) account: its own slots.
+    loadSlots();
   }
 
   const signInUrl = `${BONKVERSE_BASE_URL}/login/?next=${encodeURIComponent(window.location.href)}`;
@@ -209,17 +291,14 @@ export default function WearDialog({ buildSkin, me, onClose }) {
               )}{" "}
               Hidden shapes are left out.
             </p>
-            <label className="be-field">
-              <span>Slot</span>
-              <select className="bv-input" value={slot} onChange={(e) => setSlot(e.target.value)} disabled={step === "wearing"}>
-                <option value="">Your active slot</option>
-                {SLOTS.map((n) => (
-                  <option key={n} value={n}>
-                    Slot {n}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SlotPicker
+              slots={slots}
+              active={activeSlot}
+              value={slot === "" ? null : Number(slot)}
+              onChange={(n) => setSlot(n)}
+              newCode={newCode}
+              disabled={step === "wearing"}
+            />
             {message && <p className={`be-dialog__msg be-dialog__msg--${message.kind}`} role="status">{message.text}</p>}
             <div className="be-row be-dialog__actions">
               <button className="bv-btn" type="button" onClick={onClose}>
