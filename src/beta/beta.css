@@ -1817,3 +1817,388 @@ kbd {
   align-items: center;
   gap: var(--bv-space-1);
 }
+
+/* ════ Feedback and motion (claude/editor-feedback-principles.md) ═══════ */
+/* Durations come from Bonkverse/ui's tokens (--bv-press, --bv-fade,
+   --bv-enter, --bv-pop); base.css turns motion off for reduced motion. */
+
+@keyframes be-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes be-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes be-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes be-spin { to { transform: rotate(1turn); } }
+
+/* Buttons press down a touch, so every click is felt. */
+.be-app .bv-btn:not(:disabled):active,
+.be-app .be-segmented__btn:active,
+.be-card__open:active {
+  transform: scale(0.97);
+  transition: transform var(--bv-press) var(--bv-ease-out);
+}
+
+.be-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  opacity: 0.7;
+  animation: be-spin 0.8s linear infinite;
+}
+
+/* The save status: a new state fades in; "saved" ticks in. */
+.be-save {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bv-space-1);
+  animation: be-fade var(--bv-fade) var(--bv-ease-out);
+}
+.be-save__tick {
+  color: var(--bv-success);
+  font-weight: 700;
+  animation: be-pop var(--bv-pop) var(--bv-ease-out);
+}
+
+/* Toasts: leave with a fade; an action is a clear button. */
+.be-toast--leaving {
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 160ms ease-in, transform 160ms ease-in;
+}
+.be-toast__action {
+  margin-left: auto;
+  padding: 2px var(--bv-space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--bv-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.be-toast__action:hover {
+  background: var(--bv-hover);
+}
+
+/* A skin shown or restored on the canvas fades in, so the change is seen. */
+.be-stage__canvas .editor-canvas {
+  animation: be-fade var(--bv-enter) var(--bv-ease-out);
+}
+
+.be-back span {
+  display: inline-block;
+  transition: transform var(--bv-press) var(--bv-ease-out);
+}
+.be-back:hover span {
+  transform: translateX(-2px);
+}
+
+.be-boot {
+  background: var(--bv-page, transparent);
+}
+
+/* ════ Skins page (SkinsPage.jsx) ══════════════════════════════════════ */
+.be-home {
+  overflow-y: auto;
+}
+.be-home__main {
+  width: min(var(--bv-page-max), 100%);
+  margin: 0 auto;
+  padding: var(--bv-space-4) var(--bv-gutter) var(--bv-space-4);
+  animation: be-fade var(--bv-enter) var(--bv-ease-out);
+}
+.be-home__main--leaving {
+  opacity: 0.4;
+  transition: opacity var(--bv-fade) ease-in;
+  pointer-events: none;
+}
+.be-home__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bv-space-3);
+  margin-bottom: var(--bv-space-4);
+}
+.be-home__title {
+  margin: 0 var(--bv-space-3) 0 0;
+  color: var(--bv-heading);
+  font-size: var(--bv-text-lg);
+}
+.be-home__tools {
+  display: flex;
+  gap: var(--bv-space-2);
+  margin-left: auto;
+}
+.be-home__search {
+  width: 240px;
+}
+.be-home__sort {
+  width: auto;
+}
+.be-home__note,
+.be-home__error,
+.be-home__count {
+  color: var(--bv-muted);
+  font-size: var(--bv-text-sm);
+}
+.be-home__error {
+  display: flex;
+  align-items: center;
+  gap: var(--bv-space-3);
+  color: var(--bv-danger);
+}
+.be-home__empty {
+  grid-column: 1 / -1;
+  padding: var(--bv-space-4) 0;
+  color: var(--bv-muted);
+  font-size: var(--bv-text-sm);
+  list-style: none;
+}
+.be-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: var(--bv-space-3);
+  margin: 0 0 var(--bv-space-4);
+  padding: 0;
+  list-style: none;
+}
+.be-card {
+  position: relative;
+  border: 1px solid var(--bv-divider);
+  border-radius: var(--bv-radius);
+  background: var(--bv-card);
+  /* Cards rise in one after another, quickly. */
+  animation: be-rise var(--bv-enter) var(--bv-ease-out) both;
+  animation-delay: calc(var(--i, 0) * 25ms);
+  transition: transform var(--bv-fade) var(--bv-ease-out), box-shadow var(--bv-fade) var(--bv-ease-out), border-color var(--bv-fade);
+}
+.be-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--bv-action);
+  box-shadow: var(--bv-card-shadow);
+}
+.be-card--current {
+  border-color: var(--bv-action);
+}
+.be-card--leaving {
+  opacity: 0;
+  transform: scale(0.94);
+  transition: opacity 180ms ease-in, transform 180ms ease-in;
+}
+.be-card__open {
+  display: grid;
+  justify-items: center;
+  gap: var(--bv-space-1);
+  width: 100%;
+  padding: var(--bv-space-3);
+  border: 0;
+  background: none;
+  color: var(--bv-text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.be-card__art {
+  display: grid;
+  place-items: center;
+  width: 132px;
+  height: 132px;
+  margin-bottom: var(--bv-space-1);
+  border-radius: 50%;
+}
+.be-card__plus {
+  border: 2px dashed var(--bv-divider);
+  color: var(--bv-muted);
+  font-size: 48px;
+  font-weight: 300;
+  transition: color var(--bv-fade), border-color var(--bv-fade);
+}
+.be-card--new:hover .be-card__plus {
+  border-color: var(--bv-action);
+  color: var(--bv-action);
+}
+.be-card__title {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--bv-heading);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.be-card__meta {
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+}
+.be-card__badge {
+  position: absolute;
+  top: var(--bv-space-2);
+  left: var(--bv-space-2);
+  padding: 1px var(--bv-space-2);
+  border-radius: var(--bv-radius-pill);
+  background: var(--bv-inset);
+  color: var(--bv-success);
+  font-size: var(--bv-text-xs);
+  font-weight: 600;
+}
+.be-card__menu {
+  position: absolute;
+  top: var(--bv-space-1);
+  right: var(--bv-space-1);
+}
+.be-card__popup {
+  min-width: 200px;
+  animation: be-rise var(--bv-enter) var(--bv-ease-out);
+}
+.be-card__confirm {
+  display: grid;
+  gap: var(--bv-space-2);
+  max-width: 240px;
+  padding: var(--bv-space-2) var(--bv-space-3);
+  font-size: var(--bv-text-sm);
+}
+.be-card__confirm p {
+  margin: 0;
+}
+.be-menu__danger {
+  color: var(--bv-danger);
+}
+.be-card--skeleton {
+  display: grid;
+  justify-items: center;
+  gap: var(--bv-space-2);
+  padding: var(--bv-space-3);
+}
+.be-card--skeleton .bv-skeleton--line {
+  width: 70%;
+}
+.be-thumbimg {
+  display: block;
+  border-radius: 50%;
+}
+
+/* ════ Version history (HistoryPanel.jsx) ══════════════════════════════ */
+.be-history {
+  padding: var(--bv-space-3);
+  animation: be-rise var(--bv-enter) var(--bv-ease-out);
+}
+.be-history__list,
+.be-history__list ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.be-history__group .be-keys__group {
+  margin-top: var(--bv-space-3);
+}
+.be-history__item {
+  display: flex;
+  align-items: center;
+  gap: var(--bv-space-2);
+  width: 100%;
+  padding: var(--bv-space-1) var(--bv-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--bv-radius-sm);
+  background: none;
+  color: var(--bv-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--bv-fade), border-color var(--bv-fade);
+}
+.be-history__item:hover {
+  background: var(--bv-hover);
+}
+.be-history__item--on {
+  border-color: var(--bv-action);
+  background: var(--bv-selected);
+}
+.be-history__item--skeleton {
+  cursor: default;
+}
+.be-history__item--skeleton .bv-skeleton--circle {
+  width: 40px;
+  height: 40px;
+}
+.be-history__item--skeleton .bv-skeleton--line {
+  flex: 1;
+}
+.be-history__what {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--bv-text-sm);
+}
+.be-history__what small {
+  overflow: hidden;
+  color: var(--bv-muted);
+  font-size: var(--bv-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.be-history__actions {
+  display: grid;
+  gap: var(--bv-space-2);
+  justify-items: start;
+  padding: var(--bv-space-2) var(--bv-space-2) var(--bv-space-3) 52px;
+  animation: be-rise var(--bv-enter) var(--bv-ease-out);
+}
+.be-history__name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bv-space-1);
+}
+.be-history__name .bv-input {
+  flex: 1;
+  min-width: 140px;
+}
+.be-history__foot {
+  display: flex;
+  gap: var(--bv-space-1);
+  margin-top: var(--bv-space-3);
+}
+.be-history-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  background: var(--bv-card);
+}
+.be-history-sheet .be-history {
+  width: auto;
+  border: 0;
+}
+
+/* "Viewing the version from 3:42 PM" over the canvas. */
+.be-preview-banner {
+  position: absolute;
+  top: 56px; /* under the zoom and View tools */
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
+  align-items: center;
+  gap: var(--bv-space-2);
+  max-width: calc(100% - 2 * var(--bv-space-3));
+  padding: var(--bv-space-2) var(--bv-space-3);
+  border: 1px solid var(--bv-action);
+  border-radius: var(--bv-radius);
+  background: var(--bv-card);
+  box-shadow: var(--bv-card-shadow);
+  font-size: var(--bv-text-sm);
+  transform: translateX(-50%);
+  animation: be-fade var(--bv-enter) var(--bv-ease-out);
+}
+
+.be-home .be-segmented__btn {
+  white-space: nowrap;
+}
