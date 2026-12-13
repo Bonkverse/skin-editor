@@ -51,7 +51,7 @@ import PublishDialog from "./PublishDialog.jsx";
 import ExportDialog from "./ExportDialog.jsx";
 import HistoryPanel from "./HistoryPanel.jsx";
 import { navigate, routeSearch } from "./route.js";
-import { toDraft } from "./draft.js";
+import { toDraft, withoutUnknownShapes, unknownShapesNote } from "./draft.js";
 import { markFresh, readLink } from "./cloud.js";
 import { clock } from "./when.js";
 import { useCloudDraft } from "./useCloudDraft.js";
@@ -217,7 +217,12 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
     if (route.isNew) opened = { name: DEFAULT_NAME, baseColor: DEFAULT_BASE, shapes: [], published: null };
     if (code) {
       try {
-        const { baseColor: bc, shapes: fromLink } = skinToEditor(decodeSkinCode(code));
+        const decoded = skinToEditor(decodeSkinCode(code));
+        const bc = decoded.baseColor;
+        // A damaged code can hold shapes bonk.io doesn't have: left out, and said.
+        const { shapes: fromLink, unknown } = withoutUnknownShapes(decoded.shapes);
+        const note = unknownShapesNote(unknown);
+        if (note) toast(`${note}.`, { type: "warn", duration: 7000 });
         // From your own published skin (the Skins page): Publish updates it.
         // Its name comes along, so Publish starts with it.
         opened = {
