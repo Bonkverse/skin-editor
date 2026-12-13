@@ -41,6 +41,7 @@ import { readPersonal, writePersonal } from "./personal.js";
 import { useMediaQuery } from "./useMediaQuery.js";
 import { panelInsets, readLayout, togglePanels, writeLayout } from "./layoutPrefs.js";
 import ViewMenu from "./ViewMenu.jsx";
+import NativePreview from "./NativePreview.jsx";
 import Icon from "./Icon.jsx";
 import {
   DEFAULT_BASE,
@@ -96,6 +97,7 @@ export default function BetaEditor() {
   const shelfOpen = prefs.shapes;
   const setShelfOpen = useCallback((v) => setPrefs({ ...prefsRef.current, shapes: v }), [setPrefs]);
   const setSideOpen = (v) => setPrefs({ ...prefsRef.current, side: v });
+  const closePreview = useCallback(() => setPrefs({ ...prefsRef.current, preview: false }), [setPrefs]);
   const [hints, setHints] = useState(() => {
     try {
       return localStorage.getItem(HINTS_KEY) !== "off";
@@ -270,13 +272,15 @@ export default function BetaEditor() {
   // Q opens quick add, unless someone is typing.
   useEffect(() => {
     function onKey(e) {
-      if (e.key !== "q" && e.key !== "Q" && e.key !== "\\") return;
+      if (!["q", "Q", "\\", "p", "P"].includes(e.key)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const t = document.activeElement;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       e.preventDefault();
       // \ hides or shows the panels.
       if (e.key === "\\") setPrefs(togglePanels(prefsRef.current));
+      // P opens or closes the bonk.io preview (desktop).
+      else if (e.key === "p" || e.key === "P") setPrefs({ ...prefsRef.current, preview: !prefsRef.current.preview });
       else setQuickAdd(true);
     }
     window.addEventListener("keydown", onKey);
@@ -362,7 +366,10 @@ export default function BetaEditor() {
           />
         </div>
 
-        {!phone && hints && (
+        {!phone && prefs.preview && svgsReady && (
+          <NativePreview shapes={shapes.shapes} baseColor={baseColor} onClose={closePreview} />
+        )}
+        {!phone && hints && !prefs.preview && (
           <div className="be-hints">
             <span>
               <kbd>Drag</kbd> moves (<kbd>Alt</kbd>: no snapping) · <kbd>corners</kbd> resize · <kbd>dot</kbd> rotates (<kbd>Shift</kbd>: 15°) ·{" "}

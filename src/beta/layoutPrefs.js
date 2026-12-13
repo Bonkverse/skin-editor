@@ -6,7 +6,8 @@
 // - shapes / side: whether the Shapes panel and the right-hand panel
 //   (selected shape + layers) are open. \ hides or shows both.
 const KEY = "bv-editor-beta:layout";
-export const LAYOUT_DEFAULTS = { layout: "floating", shapes: true, side: true };
+// - preview: the bonk.io preview card (P).
+export const LAYOUT_DEFAULTS = { layout: "floating", shapes: true, side: true, preview: false };
 
 export function parseLayout(raw) {
   const out = { ...LAYOUT_DEFAULTS };
@@ -14,6 +15,7 @@ export function parseLayout(raw) {
   if (raw.layout === "floating" || raw.layout === "docked") out.layout = raw.layout;
   if (typeof raw.shapes === "boolean") out.shapes = raw.shapes;
   if (typeof raw.side === "boolean") out.side = raw.side;
+  if (typeof raw.preview === "boolean") out.preview = raw.preview;
   return out;
 }
 

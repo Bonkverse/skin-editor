@@ -54,6 +54,7 @@ export function nativeLayerIssues(l) {
     if (Math.abs(l.x) > NATIVE.DRAW_POS_MAX || Math.abs(l.y) > NATIVE.DRAW_POS_MAX) {
       warn("x", "undrawn", `more than 9999 from the middle; bonk keeps it but doesn't draw it`);
     }
+    if (l.scale < 0) warn("scale", "negative", "negative scale: bonk.io draws it un-flipped (use Flip H/V instead)");
     if (l.scale === 0) warn("scale", "zero", "scale 0: bonk keeps it but it's invisible");
     else if (Math.abs(l.scale) < NATIVE.PREVIEW_SCALE_MIN) warn("scale", "small", "tiny: it may not show in bonk's menu previews");
   }
