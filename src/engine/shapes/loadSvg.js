@@ -50,10 +50,11 @@
 
 // src/utils/loadSvg.js
 import { svgCache } from "./svgCache";
+import { svgBoxFromText } from "./svgBox.js";
 
 const IDB_DB = "bonkverse-svgs";
 const IDB_STORE = "svgs";
-const CACHE_VERSION = 2; // bump this if SVG files or the measuring change
+const CACHE_VERSION = 3; // bump this if SVG files or the measuring change (3: shapes 74, 76, 77 match bonk)
 
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -124,10 +125,11 @@ export async function loadAndNormalizeSvg(id) {
   // some don't (the smile, 14, sits in the lower part of its box), so
   // measure the box the way bonk does. Fall back to the drawn bounds only
   // if a file has no size.
-  const bbox = svgBox(svg) ?? measureDrawn(svg);
+  // svgBox.js reads the box from the text, the same way the server loader does.
+  const bbox = svgBoxFromText(raw) ?? measureDrawn(svg);
 
-  const cx = bbox.x + bbox.width / 2;
-  const cy = bbox.y + bbox.height / 2;
+  const cx = (bbox.x ?? 0) + bbox.width / 2;
+  const cy = (bbox.y ?? 0) + bbox.height / 2;
 
   const meta = {
     html: `<g transform="translate(${-cx}, ${-cy})">${svg.innerHTML}</g>`,
@@ -141,16 +143,6 @@ export async function loadAndNormalizeSvg(id) {
 
   return meta;
 }
-// The SVG's own box: width/height attributes ("82", "82.0px"), else viewBox.
-function svgBox(svg) {
-  const w = parseFloat(svg.getAttribute("width"));
-  const h = parseFloat(svg.getAttribute("height"));
-  if (w > 0 && h > 0) return { x: 0, y: 0, width: w, height: h };
-  const vb = (svg.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
-  if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) return { x: 0, y: 0, width: vb[2], height: vb[3] };
-  return null;
-}
-
 function measureDrawn(svg) {
   const temp = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   temp.setAttribute("xmlns", "http://www.w3.org/2000/svg");
