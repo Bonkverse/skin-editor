@@ -1508,3 +1508,10 @@ kbd {
 .be-dialog__msg--ok {
   color: var(--bv-success);
 }
+
+/* View menu: how see-through (25 / 50 / 75 %) */
+.be-view__amounts {
+  display: flex;
+  gap: var(--bv-space-1);
+  padding: 0 var(--bv-space-3) var(--bv-space-2) calc(var(--bv-space-3) + 1em + var(--bv-space-2));
+}

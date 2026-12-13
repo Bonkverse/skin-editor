@@ -14,6 +14,7 @@ import ColorPicker from "../components/ColorPicker";
 // drag on the canvas (React Aria's picker is the costliest part of the side).
 const Picker = memo(ColorPicker);
 import { shapeFields, fieldPatch } from "./units.js";
+import { thumbBackground } from "./thumbColors.js";
 import Icon from "./Icon.jsx";
 import NumberField from "./NumberField.jsx";
 import { ImagePanel, ImageStart, ImageSwatches } from "./ReferenceImage.jsx";
@@ -105,7 +106,7 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
     // key: typed-but-unapplied values belong to this shape only.
     <section className="be-inspector" aria-label="Selected shape" key={index}>
       <div className="be-inspector__head">
-        <span className="be-thumb" style={{ color: s.color, background: baseColor }}>
+        <span className="be-thumb" style={{ color: s.color, background: thumbBackground(s.color, baseColor) }}>
           <ShapeThumbnail id={s.id} size={30} color="currentColor" />
         </span>
         <div className="be-inspector__title">

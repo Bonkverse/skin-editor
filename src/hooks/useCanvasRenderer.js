@@ -99,7 +99,17 @@ export function useCanvasRenderer(canvasRef, shapes, camera, baseColor, overlay)
         // shape outside the ball is drawn faintly, to show it hangs over.
         ctx.save();
         ctx.beginPath(); ctx.arc(0, 0, BALL_RADIUS_PX, 0, Math.PI * 2); ctx.clip();
-        for (let i = 0; i < allShapes.length; i++) drawShape(ctx, allShapes[i], svgCache);
+        // See-through selection (Karol #15, Zorro): canvas._ghost =
+        // { when: "off" | "moving" | "selected", opacity }.
+        const ghost = canvas._ghost;
+        const seeThrough = ghost && selected.size > 0 && (ghost.when === "selected" || (ghost.when === "moving" && canvas._moving));
+        for (let i = 0; i < allShapes.length; i++) {
+          if (seeThrough && selected.has(i)) {
+            ctx.globalAlpha = ghost.opacity;
+            drawShape(ctx, allShapes[i], svgCache);
+            ctx.globalAlpha = 1;
+          } else drawShape(ctx, allShapes[i], svgCache);
+        }
         ctx.restore();
         if (selected.size > 0) {
           ctx.save();
