@@ -10,8 +10,9 @@ test("addresses → routes → addresses", () => {
   assert.deepEqual(parseRoute("?draft=12&history"), { view: "edit", draft: 12, history: true });
   assert.deepEqual(parseRoute("?new"), { view: "edit", isNew: true });
   assert.deepEqual(parseRoute("?edit"), { view: "edit" });
-  assert.deepEqual(parseRoute("?skin=abc%2B&published=7"), { view: "edit", skin: "abc+", published: 7 });
-  assert.deepEqual(parseRoute("?skin=abc"), { view: "edit", skin: "abc", published: null });
+  assert.deepEqual(parseRoute("?skin=abc%2B&published=7&name=Best%20Skin"), { view: "edit", skin: "abc+", published: 7, name: "Best Skin" });
+  assert.deepEqual(parseRoute("?skin=abc"), { view: "edit", skin: "abc", published: null, name: null });
+  assert.equal(routeSearch({ view: "edit", skin: "abc", published: 7, name: "Best Skin" }), "?skin=abc&published=7&name=Best%20Skin");
   // Junk ids fall back to the Skins page rather than a broken editor.
   assert.deepEqual(parseRoute("?draft=abc"), { view: "home" });
   for (const r of ["", "?draft=12", "?draft=12&history", "?new", "?edit"]) assert.equal(routeSearch(parseRoute(r)), r);

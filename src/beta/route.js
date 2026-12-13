@@ -7,14 +7,20 @@
 //   ?draft=12&history       ... with its version history open
 //   ?new                    the editor, on a new empty skin
 //   ?edit                   the editor, on this browser's skin (signed out)
-//   ?skin=<code>[&published=<id>]   the editor, on that skin (links, Open in editor)
+//   ?skin=<code>[&published=<id>&name=<name>]   the editor, on that skin
+//                           (links; your published skin from the Skins page)
 
 /** The route for a query string. */
 export function parseRoute(search) {
   const q = new URLSearchParams(search);
   if (q.has("skin")) {
     const published = Number(q.get("published"));
-    return { view: "edit", skin: q.get("skin"), published: Number.isInteger(published) && published > 0 ? published : null };
+    return {
+      view: "edit",
+      skin: q.get("skin"),
+      published: Number.isInteger(published) && published > 0 ? published : null,
+      name: (q.get("name") || "").slice(0, 100) || null,
+    };
   }
   const draft = Number(q.get("draft"));
   if (q.has("draft") && Number.isInteger(draft) && draft > 0) return { view: "edit", draft, history: q.has("history") };
@@ -26,7 +32,8 @@ export function parseRoute(search) {
 /** The query string for a route ("" for the Skins page). */
 export function routeSearch(route) {
   if (route.view === "home") return "";
-  if (route.skin) return `?skin=${route.skin}${route.published ? `&published=${route.published}` : ""}`;
+  if (route.skin)
+    return `?skin=${route.skin}${route.published ? `&published=${route.published}` : ""}${route.name ? `&name=${encodeURIComponent(route.name)}` : ""}`;
   if (route.draft) return `?draft=${route.draft}${route.history ? "&history" : ""}`;
   if (route.isNew) return "?new";
   return "?edit";
