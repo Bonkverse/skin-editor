@@ -44,13 +44,25 @@ function readShape(s) {
   return keepShape(s);
 }
 
+/**
+ * The published skin a draft is linked to (RFC-0005 2A): after Publish, the
+ * next Publish can update it. { id, name } or null.
+ */
+function readPublished(p) {
+  if (!p || typeof p !== "object" || !Number.isInteger(p.id) || p.id < 1) return null;
+  return { id: p.id, name: typeof p.name === "string" ? p.name.slice(0, 100) : "" };
+}
+
 /** Editor state → what's stored. */
-export function toDraft({ name, baseColor, shapes }) {
-  return { v: VERSION, name, baseColor, shapes: shapes.map(keepShape) };
+export function toDraft({ name, baseColor, shapes, published = null }) {
+  const out = { v: VERSION, name, baseColor, shapes: shapes.map(keepShape) };
+  const link = readPublished(published);
+  if (link) out.published = link;
+  return out;
 }
 
 /**
- * A stored value → { name, baseColor, shapes }, or null if there's nothing
+ * A stored value → { name, baseColor, shapes, published }, or null if there's nothing
  * usable. Bad shapes are dropped and the rest kept.
  */
 export function parseDraft(raw) {
@@ -66,6 +78,7 @@ export function parseDraft(raw) {
     name: typeof data.name === "string" && data.name.trim() ? data.name.slice(0, 40) : DEFAULT_NAME,
     baseColor: typeof data.baseColor === "string" && HEX.test(data.baseColor) ? data.baseColor.toLowerCase() : DEFAULT_BASE,
     shapes: data.shapes.slice(0, MAX_IMPORT_LAYERS).map(readShape).filter(Boolean),
+    published: readPublished(data.published),
   };
 }
 
