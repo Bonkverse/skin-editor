@@ -20,6 +20,7 @@ import {
   cleanTag,
   nameProblem,
   publishBody,
+  startingName,
   suggestTags,
 } from "./publishForm.js";
 
@@ -34,9 +35,9 @@ export default function PublishDialog({
   onPublished,
   onClose,
 }) {
-  const [name, setName] = useState(
-    startName === "Untitled Skin" ? "" : startName,
-  );
+  // The skin's own name; for a skin published before (or a draft linked
+  // to one) without a name of its own here, the published name.
+  const [name, setName] = useState(() => startingName(startName, published));
   const [tags, setTags] = useState(() => suggestTags(shapes, personal));
   const [typed, setTyped] = useState("");
   const [mode, setMode] = useState(published ? "update" : "new");

@@ -164,7 +164,10 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
   const [restoredFlash, setRestoredFlash] = useState(0);
 
   function show(draft) {
-    skinName.setName(draft.name);
+    // A skin still called "Untitled Skin" that updates a published skin
+    // takes that skin's name (owner, 2026-12-12).
+    const untitled = !draft.name?.trim() || draft.name === DEFAULT_NAME;
+    skinName.setName(untitled && draft.published?.name ? draft.published.name : draft.name);
     setBaseColor(draft.baseColor);
     shapes.replaceShapes(draft.shapes); // a fresh undo history for each skin opened
     setPublished(draft.published ?? null);
@@ -182,7 +185,13 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
       try {
         const { baseColor: bc, shapes: fromLink } = skinToEditor(decodeSkinCode(code));
         // From your own published skin (the Skins page): Publish updates it.
-        opened = { name: DEFAULT_NAME, baseColor: bc, shapes: fromLink, published: route.published ? { id: route.published, name: "" } : null };
+        // Its name comes along, so Publish starts with it.
+        opened = {
+          name: route.name || DEFAULT_NAME,
+          baseColor: bc,
+          shapes: fromLink,
+          published: route.published ? { id: route.published, name: route.name || "" } : null,
+        };
       } catch (err) {
         console.error("Couldn't open the skin in the link", err);
         toast("Couldn't open the skin in that link", { type: "error", duration: 3500 });

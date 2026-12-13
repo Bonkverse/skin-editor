@@ -301,7 +301,7 @@ export default function SkinsPage({ me }) {
                   thumb={s.skin_code ? <SkinThumb code={s.skin_code} size={THUMB} /> : <img className="be-thumbimg" src={imageUrl(s.image_url)} width={THUMB} height={THUMB} alt="" />}
                   title={s.name}
                   meta={`${said("Published", s.created_at)} · ▲ ${s.upvotes}`}
-                  onOpen={() => s.skin_code && open({ view: "edit", skin: encodeURIComponent(decodeURIComponent(s.skin_code)), published: s.id }, `p${s.id}`)}
+                  onOpen={() => s.skin_code && open({ view: "edit", skin: encodeURIComponent(decodeURIComponent(s.skin_code)), published: s.id, name: s.name }, `p${s.id}`)}
                   menu={
                     <a className="bv-btn bv-btn--icon bv-btn--ghost be-btn--sm be-card__menu" href={s.page_url} target="_blank" rel="noopener noreferrer" title="Open its page on Bonkverse" aria-label={`Open the page of ${s.name}`}>
                       <Icon name="external" size={16} />

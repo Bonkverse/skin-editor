@@ -17,6 +17,16 @@ export function nameProblem(name) {
   return null;
 }
 
+/**
+ * The name the form starts with (owner, 2026-12-12): the skin's own name,
+ * else the name of the published skin it updates, else empty to type one.
+ */
+export function startingName(skinName, published) {
+  const own = (skinName ?? "").trim();
+  if (own && own !== "Untitled Skin") return own;
+  return published?.name?.trim() || "";
+}
+
 /** A typed tag tidied like the server does: spaces squeezed, lower case. */
 export function cleanTag(t) {
   return String(t ?? "").split(/\s+/).filter(Boolean).join(" ").toLowerCase().slice(0, MAX_TAG_LENGTH);

@@ -1,7 +1,7 @@
 // src/beta/publishForm.js and the draft's link to a published skin (RFC-0005 2A).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanTag, nameProblem, publishBody, suggestTags } from "../src/beta/publishForm.js";
+import { cleanTag, nameProblem, publishBody, startingName, suggestTags } from "../src/beta/publishForm.js";
 import { parseDraft, toDraft } from "../src/beta/draft.js";
 
 const shape = (id) => ({ id, x: 0, y: 0, angle: 0, scale: 1, color: "#000000" });
@@ -10,6 +10,14 @@ test("names follow the server's rule", () => {
   assert.equal(nameProblem("Fire Skull_2"), null);
   assert.match(nameProblem("  "), /Give the skin a name/);
   assert.match(nameProblem("Fire-skull!"), /letters, numbers, spaces and underscores/);
+});
+
+test("the form starts with the skin's name, else its published name", () => {
+  assert.equal(startingName("Zoinks", { id: 1, name: "Old Name" }), "Zoinks");
+  assert.equal(startingName("Untitled Skin", { id: 1, name: "Best Skin of All Time" }), "Best Skin of All Time");
+  assert.equal(startingName("  ", { id: 1, name: "Best Skin of All Time" }), "Best Skin of All Time");
+  assert.equal(startingName("Untitled Skin", null), "");
+  assert.equal(startingName("Untitled Skin", { id: 1, name: "" }), "");
 });
 
 test("tags are tidied like the server does", () => {
