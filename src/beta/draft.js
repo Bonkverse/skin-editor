@@ -37,6 +37,23 @@ function keepShape(s) {
   };
 }
 
+/**
+ * Shapes from a skin code, without any bonk.io doesn't have (a damaged code,
+ * e.g. shape 1404; bonk.io would show a circle there). { shapes, unknown }:
+ * `unknown` lists the left-out shape numbers, for a note.
+ */
+export function withoutUnknownShapes(shapes) {
+  const known = (s) => Number.isInteger(s.id) && s.id >= 1 && s.id <= TOTAL_BONK_SHAPES;
+  return { shapes: shapes.filter(known), unknown: shapes.filter((s) => !known(s)).map((s) => s.id) };
+}
+
+/** What to say about shapes left out by withoutUnknownShapes, or null. */
+export function unknownShapesNote(unknown) {
+  if (!unknown.length) return null;
+  const which = unknown.length === 1 ? `shape ${unknown[0]}` : `${unknown.length} shapes (${unknown.join(", ")})`;
+  return `Left out ${which}: bonk.io has no such shape, so this skin's code is damaged`;
+}
+
 /** One stored shape, checked; null if it can't be a shape. */
 function readShape(s) {
   if (!s || typeof s !== "object") return null;

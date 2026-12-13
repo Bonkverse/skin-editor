@@ -66,3 +66,16 @@ test("sameSkin ignores the name and extra shape fields; isEmptyDraft", () => {
   assert.equal(isEmptyDraft({ shapes: [] }), true);
   assert.equal(isEmptyDraft(toDraft(a)), false);
 });
+
+// A damaged skin code (e.g. Bonkverse skin 4827's shape 1404): shapes bonk.io
+// doesn't have are left out when it's opened, with a note.
+test("withoutUnknownShapes leaves out shapes bonk.io doesn't have", async () => {
+  const { withoutUnknownShapes, unknownShapesNote } = await import("../src/beta/draft.js");
+  const shape = (id) => ({ id, x: 0, y: 0, angle: 0, scale: 1, color: "#ffffff" });
+  const { shapes, unknown } = withoutUnknownShapes([shape(1404), shape(3), shape(115), shape(0)]);
+  assert.deepEqual(shapes.map((s) => s.id), [3, 115]);
+  assert.deepEqual(unknown, [1404, 0]);
+  assert.equal(unknownShapesNote([1404]), "Left out shape 1404: bonk.io has no such shape, so this skin's code is damaged");
+  assert.match(unknownShapesNote([1404, 834]), /^Left out 2 shapes \(1404, 834\)/);
+  assert.equal(unknownShapesNote([]), null);
+});
