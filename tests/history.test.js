@@ -26,3 +26,14 @@ test("history keeps the newest steps only", () => {
   assert.equal(h.length, HISTORY_LIMIT + 1);
   assert.deepEqual(h[h.length - 1], [HISTORY_LIMIT + 19]);
 });
+
+test("changedIndices: what an undo or redo changed", async () => {
+  const { changedIndices } = await import("../src/engine/history.js");
+  const a = { id: 1 }, b = { id: 2 }, c = { id: 3 };
+  const b2 = { ...b, x: 5 };
+  assert.deepEqual(changedIndices([a, b, c], [a, b2, c]), [1]); // moved
+  assert.deepEqual(changedIndices([a, c], [a, b, c]), [1]); // a delete undone
+  assert.deepEqual(changedIndices([a, b, c], [a, b]), []); // an add undone
+  assert.deepEqual(changedIndices([a, b, c], [b, a, c]), [0, 1]); // order only
+  assert.deepEqual(changedIndices([a, b], [a, b]), []);
+});

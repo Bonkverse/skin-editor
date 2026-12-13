@@ -6,13 +6,74 @@ import { toast } from "../utils/toast";
 import Icon from "./Icon.jsx";
 import { keyFor } from "../keymap.js";
 
-async function copy(text, what) {
+// quiet: the button itself says "Copied" (desktop), so no toast.
+async function copy(text, what, quiet = false) {
   try {
     await navigator.clipboard.writeText(text);
-    toast(`${what} copied`, { type: "success", duration: 1800 });
+    if (!quiet) toast(`${what} copied`, { type: "success", duration: 1800 });
+    return true;
   } catch {
-    toast(`Couldn't copy the ${what.toLowerCase()}`, { type: "error", duration: 3000 });
+    toast(`Couldn't copy the ${what.toLowerCase()}. Try again, or allow clipboard access for this site.`, { type: "error", duration: 4000 });
+    return false;
   }
+}
+
+/**
+ * A copy button that answers where the person is looking: "Copied ✓" for a
+ * moment, at the same size (both labels share one grid cell).
+ */
+function CopyButton({ label, run, disabled, title }) {
+  const [done, setDone] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <button
+      className={`bv-btn be-copy ${done ? "be-copy--done" : ""}`}
+      type="button"
+      disabled={disabled}
+      title={title}
+      onClick={async () => {
+        if (await run()) {
+          setDone(true);
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => setDone(false), 1600);
+        }
+      }}
+    >
+      <span className="be-copy__label" aria-hidden={done}>{label}</span>
+      <span className="be-copy__done" aria-hidden={!done} role="status">
+        {done ? "Copied ✓" : ""}
+      </span>
+    </button>
+  );
+}
+
+// Undo and Redo, greyed out (and saying so) when there's nothing to do.
+function UndoRedo({ shapes, keymap }) {
+  return (
+    <>
+      <button
+        className="bv-btn bv-btn--icon"
+        type="button"
+        disabled={shapes.canUndo === false}
+        aria-label={withKey("Undo", "undo", null, keymap)}
+        title={shapes.canUndo === false ? "Nothing to undo" : withKey("Undo", "undo", " · ", keymap)}
+        onClick={shapes.undo}
+      >
+        <Icon name="undo" />
+      </button>
+      <button
+        className="bv-btn bv-btn--icon"
+        type="button"
+        disabled={shapes.canRedo === false}
+        aria-label={withKey("Redo", "redo", null, keymap)}
+        title={shapes.canRedo === false ? "Nothing to redo" : withKey("Redo", "redo", " · ", keymap)}
+        onClick={shapes.redo}
+      >
+        <Icon name="redo" />
+      </button>
+    </>
+  );
 }
 
 // memo: formatting the time is slow enough to show up on every drag frame.
@@ -132,8 +193,11 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
     </span>
   );
 
-  const copyCode = () => copy(decodeURIComponent(buildCode()), "Skin code");
-  const copyLink = () => copy(`https://editor.bonkverse.io/?skin=${buildCode()}`, "Link");
+  const copyCode = (quiet) => copy(decodeURIComponent(buildCode()), "Skin code", quiet === true);
+  const copyLink = (quiet) => copy(`https://editor.bonkverse.io/?skin=${buildCode()}`, "Link", quiet === true);
+  // Why the skin buttons are off (claude/editor-feedback-principles.md).
+  const emptyWhy = shapes.shapes.length === 0 ? "Add a shape first" : "Every shape is hidden: show one first";
+  const why = (title) => (empty ? emptyWhy : title);
 
   if (compact) {
     return (
@@ -150,12 +214,7 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
             onChange={(e) => skinName.setName(e.target.value)}
           />
         </label>
-        <button className="bv-btn bv-btn--icon" type="button" aria-label={withKey("Undo", "undo", null, keymap)} title={withKey("Undo", "undo", " · ", keymap)} onClick={shapes.undo}>
-          <Icon name="undo" />
-        </button>
-        <button className="bv-btn bv-btn--icon" type="button" aria-label={withKey("Redo", "redo", null, keymap)} title={withKey("Redo", "redo", " · ", keymap)} onClick={shapes.redo}>
-          <Icon name="redo" />
-        </button>
+        <UndoRedo shapes={shapes} keymap={keymap} />
         <MoreMenu
           items={[
             ["Version history", onHistory, false],
@@ -193,12 +252,7 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
       <SaveStatus saved={saved} cloud={cloud} lastSaved={lastSaved} />
 
       <span className="be-divider" aria-hidden="true"></span>
-      <button className="bv-btn bv-btn--icon" type="button" aria-label={withKey("Undo", "undo", null, keymap)} title={withKey("Undo", "undo", " · ", keymap)} onClick={shapes.undo}>
-        <Icon name="undo" />
-      </button>
-      <button className="bv-btn bv-btn--icon" type="button" aria-label={withKey("Redo", "redo", null, keymap)} title={withKey("Redo", "redo", " · ", keymap)} onClick={shapes.redo}>
-        <Icon name="redo" />
-      </button>
+      <UndoRedo shapes={shapes} keymap={keymap} />
       <button className="bv-btn be-btn--sm" type="button" aria-pressed={!!historyOpen} title="Version history: see and restore earlier versions" onClick={onHistory}>
         <Icon name="history" size={16} /> History
       </button>
@@ -210,25 +264,15 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
             Some shapes will change in bonk.io (see Layers)
           </span>
         )}
-        <button className="bv-btn" type="button" disabled={empty} onClick={copyCode} title="Copy the skin code, to paste into a bot or another editor">
-          Copy code
-        </button>
-        <button
-          className="bv-btn"
-          type="button"
-          disabled={empty}
-          onClick={copyLink}
-          title="A link that opens this skin in the Bonkverse skin editor"
-        >
-          Copy link
-        </button>
+        <CopyButton label="Copy code" run={() => copyCode(true)} disabled={empty} title={why("Copy the skin code, to paste into a bot or another editor")} />
+        <CopyButton label="Copy link" run={() => copyLink(true)} disabled={empty} title={why("A link that opens this skin in the Bonkverse skin editor")} />
         <button
           className="bv-btn"
           type="button"
           data-tour="wear"
           disabled={empty || !!wearBlock}
           onClick={onWear}
-          title={wearTitle}
+          title={why(wearTitle)}
         >
           Wear
         </button>
@@ -237,7 +281,7 @@ export default function Toolbar({ shapes, buildCode, skinName, report, saved, co
           type="button"
           disabled={empty}
           onClick={onPublish}
-          title="Publish it on Bonkverse, or update a skin you published from here"
+          title={why("Publish it on Bonkverse, or update a skin you published from here")}
         >
           Publish
         </button>

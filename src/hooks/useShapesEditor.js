@@ -1,9 +1,12 @@
 // src/hooks/useShapesEditor.js
 import { useState, useRef } from "react";
 import { svgCache } from "../engine/shapes/svgCache.js";
-import { record, undo as undoStep, redo as redoStep } from "../engine/history.js";
+import { record, undo as undoStep, redo as redoStep, changedIndices } from "../engine/history.js";
 
-export function useShapesEditor() {
+// options.selectChanged (beta): after an undo or redo, select the shapes it
+// changed, so their handles show what happened. The current editor keeps
+// its selection as before.
+export function useShapesEditor({ selectChanged = false } = {}) {
   const [shapes, setShapes] = useState([]);
   const [selectedIndices, setSelectedIndices] = useState([]);
   const [history, setHistory] = useState([]);
@@ -206,24 +209,25 @@ export function useShapesEditor() {
     _setSelected(hits);
   }
 
-  function undo() {
-    const step = undoStep({ history, future, present: shapes });
-    if (!step) return;
+  function applyStep(step) {
     setHistory(step.history);
     setFuture(step.future);
     previewBaseRef.current = null;
     setShapes(step.present);
-    _setSelected((sel) => sel.filter((i) => i < step.present.length));
+    if (selectChanged) {
+      const changed = changedIndices(shapes, step.present).filter((i) => !step.present[i].hidden && !step.present[i].locked);
+      _setSelected(changed);
+    } else _setSelected((sel) => sel.filter((i) => i < step.present.length));
+  }
+
+  function undo() {
+    const step = undoStep({ history, future, present: shapes });
+    if (step) applyStep(step);
   }
 
   function redo() {
     const step = redoStep({ history, future, present: shapes });
-    if (!step) return;
-    setHistory(step.history);
-    setFuture(step.future);
-    previewBaseRef.current = null;
-    setShapes(step.present);
-    _setSelected((sel) => sel.filter((i) => i < step.present.length));
+    if (step) applyStep(step);
   }
 
   // Apply a reorder from engine/layers.js ({ shapes, selected }) as one undo step.
@@ -274,6 +278,7 @@ export function useShapesEditor() {
     deleteShape, deleteSelected,
     moveShapeUp, moveShapeDown,
     undo, redo,
+    canUndo: history.length > 0, canRedo: future.length > 0,
     commitShapes, setShapes, replaceShapes, changeShapes, applyOrder,
     getShapeMarkup,
   };

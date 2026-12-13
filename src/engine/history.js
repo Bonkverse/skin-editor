@@ -38,3 +38,20 @@ export function redo({ history, future, present }) {
     present: future[0],
   };
 }
+
+/**
+ * Indices in `after` whose shape is new or changed since `before` (shapes
+ * are replaced, never edited in place, so a changed shape is a new object).
+ * When only the order changed, the shapes that moved. Used to show what an
+ * undo or redo changed.
+ */
+export function changedIndices(before, after) {
+  const old = new Set(before);
+  const out = [];
+  after.forEach((s, i) => {
+    if (!old.has(s)) out.push(i);
+  });
+  if (out.length || before.length !== after.length) return out;
+  // Only the order changed: the shapes that moved.
+  return after.flatMap((s, i) => (s !== before[i] ? [i] : []));
+}

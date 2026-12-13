@@ -20,6 +20,7 @@ import Icon from "./Icon.jsx";
 import NumberField from "./NumberField.jsx";
 import { ImagePanel, ImageStart, ImageSwatches } from "./ReferenceImage.jsx";
 import { keyFor } from "../keymap.js";
+import { toast } from "../utils/toast";
 
 // "Flip horizontally · X" with this person's key, or just the label.
 const withKey = (label, action) => (keyFor(action) ? `${label} · ${keyFor(action)}` : label);
@@ -38,6 +39,9 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
   const api = useRef(shapes);
   api.current = shapes;
   const selKey = sel.join("-");
+  // Every delete says what went, with an Undo (read through the ref: the
+  // undo of this render wouldn't know about the delete).
+  const deleted = (text) => toast(text, { duration: 5000, action: { label: "Undo", run: () => api.current.undo() } });
   const previewColor = useCallback(
     (color) => {
       const s = api.current;
@@ -137,7 +141,11 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
           <button className="bv-btn be-btn--sm" type="button" title="Move them to the bottom layers" onClick={() => shapes.applyOrder(toBack(shapes.shapes, sel))}>
             To back
           </button>
-          <button className="bv-btn be-btn--sm bv-btn--danger-outline" type="button" title={withKey("Delete them", "delete")} onClick={shapes.deleteSelected}>
+          <button className="bv-btn be-btn--sm bv-btn--danger-outline" type="button" title={withKey("Delete them", "delete")} onClick={() => {
+              const n = sel.length;
+              shapes.deleteSelected();
+              deleted(`Deleted ${n} shapes`);
+            }}>
             <Icon name="trash" size={16} /> Delete
           </button>
         </div>
@@ -188,21 +196,24 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
         </button>
       </div>
       <div className="be-row" role="group" aria-label="Layer order">
-        <button className="bv-btn be-btn--sm" type="button" disabled={top} title="Move it to the top layer" onClick={() => shapes.applyOrder(toFront(shapes.shapes, [index]))}>
+        <button className="bv-btn be-btn--sm" type="button" disabled={top} title={top ? "Already the top layer" : "Move it to the top layer"} onClick={() => shapes.applyOrder(toFront(shapes.shapes, [index]))}>
           To front
         </button>
-        <button className="bv-btn be-btn--sm" type="button" disabled={top} title="Move it up one layer" onClick={() => shapes.moveShapeUp(index)}>
+        <button className="bv-btn be-btn--sm" type="button" disabled={top} title={top ? "Already the top layer" : "Move it up one layer"} onClick={() => shapes.moveShapeUp(index)}>
           Forward
         </button>
-        <button className="bv-btn be-btn--sm" type="button" disabled={bottom} title="Move it down one layer" onClick={() => shapes.moveShapeDown(index)}>
+        <button className="bv-btn be-btn--sm" type="button" disabled={bottom} title={bottom ? "Already the bottom layer" : "Move it down one layer"} onClick={() => shapes.moveShapeDown(index)}>
           Backward
         </button>
-        <button className="bv-btn be-btn--sm" type="button" disabled={bottom} title="Move it to the bottom layer" onClick={() => shapes.applyOrder(toBack(shapes.shapes, [index]))}>
+        <button className="bv-btn be-btn--sm" type="button" disabled={bottom} title={bottom ? "Already the bottom layer" : "Move it to the bottom layer"} onClick={() => shapes.applyOrder(toBack(shapes.shapes, [index]))}>
           To back
         </button>
       </div>
       <div className="be-row">
-        <button className="bv-btn be-btn--sm bv-btn--danger-outline" type="button" title={withKey("Delete it", "delete")} onClick={() => shapes.deleteShape(index)}>
+        <button className="bv-btn be-btn--sm bv-btn--danger-outline" type="button" title={withKey("Delete it", "delete")} onClick={() => {
+          shapes.deleteShape(index);
+          deleted(s.label ? `Deleted “${s.label}”` : "Shape deleted");
+        }}>
           <Icon name="trash" size={16} /> Delete
         </button>
       </div>

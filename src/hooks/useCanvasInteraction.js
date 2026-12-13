@@ -164,10 +164,20 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
 
       if (action === "delete") {
         e.preventDefault();
-        if (hasMulti) { const n = selected.length; deleteSelectedRef.current(); toast(`Deleted ${n} shapes`, { type: "warn", duration: 1800 }); return; }
+        // Beta: every delete says what went, with an Undo
+        // (claude/editor-feedback-principles.md). The current editor as before.
+        const beta = getHandleMode() === "separate";
+        const undoIt = { label: "Undo", run: () => undoRef.current() };
+        if (hasMulti) {
+          const n = selected.length;
+          deleteSelectedRef.current();
+          toast(`Deleted ${n} shapes`, beta ? { duration: 5000, action: undoIt } : { type: "warn", duration: 1800 });
+          return;
+        }
         if (idx !== null && !shape?.locked) {
           commitShapesRef.current(allShapes.filter((_, i) => i !== idx));
           clearSelectionRef.current();
+          if (beta) toast(shape.label ? `Deleted “${shape.label}”` : "Shape deleted", { duration: 5000, action: undoIt });
         }
         return;
       }
@@ -195,7 +205,10 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
         clipboardRef.current = movable.map((i) => ({ ...allShapes[i] }));
         commitShapesRef.current(allShapes.filter((_, i) => !movable.includes(i)));
         clearSelectionRef.current();
-        toast(movable.length > 1 ? `${movable.length} shapes cut` : "Shape cut", { duration: 1600 });
+        toast(movable.length > 1 ? `${movable.length} shapes cut: paste to put them back` : "Shape cut: paste to put it back", {
+          duration: 5000,
+          action: { label: "Undo", run: () => undoRef.current() },
+        });
         return;
       }
 
