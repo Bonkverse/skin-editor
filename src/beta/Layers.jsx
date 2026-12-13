@@ -14,6 +14,7 @@ import ShapeThumbnail from "../components/ShapeThumbnail";
 import { displayName } from "./personal.js";
 import { BONK_MAX_LAYERS } from "../engine/bonk/validate.js";
 import { moveTo } from "../engine/layers.js";
+import { thumbBackground } from "./thumbColors.js";
 import Icon from "./Icon.jsx";
 
 // getShapes() returns the live shapes API: this list skips redraws during
@@ -189,7 +190,7 @@ function Layers({ shapes, getShapes, report, baseColor, personal, image }) {
                   title={s.locked ? "Locked: unlock it to select or move it" : s.hidden ? "Hidden: show it to select it" : `Shape ${s.id}`}
                 >
                   {/* On the ball's colour, so a white shape on a light theme still shows. */}
-                  <span className="be-thumb be-thumb--sm" style={{ color: s.color, background: baseColor }}>
+                  <span className="be-thumb be-thumb--sm" style={{ color: s.color, background: thumbBackground(s.color, baseColor) }}>
                     <ShapeThumbnail id={s.id} size={20} color="currentColor" />
                   </span>
                   <span className="be-layer__name">{name}</span>

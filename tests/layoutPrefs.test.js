@@ -19,3 +19,21 @@ test("the ball is fitted between open floating panels only", () => {
   assert.deepEqual(panelInsets({ layout: "floating", shapes: false, side: true }), { left: 0, right: 328 });
   assert.deepEqual(panelInsets({ layout: "docked", shapes: true, side: true }), { left: 0, right: 0 });
 });
+
+test("see-through selection: while moving at 50% by default; bad saved values fall back", async () => {
+  const { GHOST_WHEN, GHOST_OPACITIES } = await import("../src/beta/layoutPrefs.js");
+  assert.equal(LAYOUT_DEFAULTS.ghost, "moving");
+  assert.equal(LAYOUT_DEFAULTS.ghostOpacity, 0.5);
+  assert.deepEqual(parseLayout({ ghost: "sometimes", ghostOpacity: 0.3 }).ghost, "moving");
+  assert.equal(parseLayout({ ghost: "selected", ghostOpacity: 0.25 }).ghostOpacity, 0.25);
+  assert.ok(GHOST_WHEN.includes("off") && GHOST_OPACITIES.length === 3);
+});
+
+test("a shape's thumbnail keeps the base colour unless the shape would vanish on it (Karol #12)", async () => {
+  const { thumbBackground, contrast } = await import("../src/beta/thumbColors.js");
+  assert.equal(thumbBackground("#000000", "#448aff"), "#448aff"); // black on blue shows
+  assert.notEqual(thumbBackground("#000000", "#111111"), "#111111"); // black on near-black: light tile
+  assert.notEqual(thumbBackground("#ffffff", "#f5f5f5"), "#f5f5f5"); // white on near-white: dark tile
+  assert.ok(contrast(thumbBackground("#000000", "#111111"), "#000000") > 4.5);
+  assert.ok(contrast(thumbBackground("#ffffff", "#f5f5f5"), "#ffffff") > 4.5);
+});

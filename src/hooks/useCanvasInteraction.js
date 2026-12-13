@@ -115,6 +115,13 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       const shape = idx !== null ? allShapes[idx] : null;
       const hasMulti = selected.length > 1;
 
+      // Beta: Ctrl+A selects every shape that can be selected (not hidden or
+      // locked), instead of the page's text.
+      if (ctrl && e.key.toLowerCase() === "a" && getHandleMode() === "separate") {
+        e.preventDefault();
+        setSelectedRef.current(allShapes.map((s, i) => (s.hidden || s.locked ? -1 : i)).filter((i) => i >= 0));
+        return;
+      }
       if (ctrl && e.key === "z") { e.preventDefault(); undoRef.current(); return; }
       if (ctrl && (e.key === "y" || (shift && e.key === "z"))) { e.preventDefault(); redoRef.current(); return; }
 
@@ -247,6 +254,13 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       if (e.button !== 0) return;
       if (canvas._gesture || (e.pointerType === "touch" && !e.isPrimary)) return;
       setHandleHitScale(e.pointerType === "touch" ? 3 : 1);
+      // Beta (Karol #14): with Space held the press is a pan (the camera hook
+      // starts it), never a shape grab or a box.
+      if (getHandleMode() === "separate" && canvas._spaceHeld?.current) return;
+      // Beta (Karol #15): canvas._moving is true while the press has moved
+      // more than a few pixels, so the renderer can draw the selection
+      // see-through while it's dragged.
+      if (getHandleMode() === "separate") trackMoving(e);
       // Selected page text (e.g. after Ctrl+A) would turn this press into a
       // browser text drag and cancel it.
       window.getSelection?.()?.removeAllRanges();
@@ -361,13 +375,31 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       startRubberBand(world, false);
     }
 
+    function trackMoving(down) {
+      const x0 = down.clientX;
+      const y0 = down.clientY;
+      function move(ev) {
+        if (!canvas._moving && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 3) canvas._moving = true;
+      }
+      function up() {
+        canvas._moving = false;
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", up);
+      }
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", up);
+    }
+
     // ── Rubber-band ────────────────────────────────────────────
     // On every mousemove, also computes which shapes are currently
     // inside the rect and stores them in canvas._rubberBandHits (a Set).
     // The renderer reads this to draw live teal highlights over those shapes.
-    // _additive: Shift+drag is meant to add to the selection, but boxSelect
-    // still replaces it (known gap; the RFC-0005 rebuild handles it).
-    function startRubberBand(worldStart, _additive, clearOnTap = false) {
+    // additive: Shift+drag adds the shapes in the box to the selection. The
+    // beta does that; the current editor's box still replaces it.
+    function startRubberBand(worldStart, additive, clearOnTap = false) {
+      const before = selectedRef.current;
       canvas._gestureUsed = false; // set by the camera hook if a pinch starts
       canvas._rubberBand = { x1: worldStart.x, y1: worldStart.y, x2: worldStart.x, y2: worldStart.y };
       canvas._rubberBandHits = new Set();
@@ -422,7 +454,11 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
         canvas._rubberBandHits = new Set();
         if (canvas._gestureUsed) return; // it was a pinch, not a box or a tap
         if (rb && (Math.abs(rb.x2 - rb.x1) > 4 || Math.abs(rb.y2 - rb.y1) > 4)) {
-          boxSelectRef.current(rb.x1, rb.y1, rb.x2, rb.y2);
+          if (additive && getHandleMode() === "separate") {
+            setSelectedRef.current([...new Set([...before, ...computeHits(rb)])].sort((a, b) => a - b));
+          } else {
+            boxSelectRef.current(rb.x1, rb.y1, rb.x2, rb.y2);
+          }
         } else if (clearOnTap) {
           clearSelectionRef.current();
         }

@@ -1,6 +1,7 @@
 // The View menu on the canvas: hide/show panels (\), floating or docked
 // panels, and the hints line.
 import { useEffect, useRef, useState } from "react";
+import { GHOST_OPACITIES } from "./layoutPrefs.js";
 
 export default function ViewMenu({ prefs, setPrefs, hints, toggleHints }) {
   const [open, setOpen] = useState(false);
@@ -45,6 +46,26 @@ export default function ViewMenu({ prefs, setPrefs, hints, toggleHints }) {
           <div className="be-view__label">Panels</div>
           {item("Floating over the canvas", prefs.layout === "floating", () => setPrefs({ ...prefs, layout: "floating" }))}
           {item("Beside the canvas", prefs.layout === "docked", () => setPrefs({ ...prefs, layout: "docked" }))}
+          <div className="be-view__label">Selected shapes</div>
+          {item("Solid", prefs.ghost === "off", () => setPrefs({ ...prefs, ghost: "off" }))}
+          {item("See-through while moving", prefs.ghost === "moving", () => setPrefs({ ...prefs, ghost: "moving" }))}
+          {item("Always see-through", prefs.ghost === "selected", () => setPrefs({ ...prefs, ghost: "selected" }))}
+          {prefs.ghost !== "off" && (
+            <div className="be-view__amounts" role="group" aria-label="How see-through">
+              {GHOST_OPACITIES.map((o) => (
+                <button
+                  key={o}
+                  type="button"
+                  className="be-segmented__btn"
+                  aria-pressed={prefs.ghostOpacity === o}
+                  onClick={() => setPrefs({ ...prefs, ghostOpacity: o })}
+                  title={`Draw them at ${Math.round(o * 100)}% opacity`}
+                >
+                  {Math.round(o * 100)}%
+                </button>
+              ))}
+            </div>
+          )}
           <div className="be-view__label">bonk.io</div>
           {item("Preview in every size", prefs.preview, () => setPrefs({ ...prefs, preview: !prefs.preview }), "P", "menuitemcheckbox")}
           <div className="be-view__label">Help</div>

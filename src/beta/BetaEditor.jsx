@@ -7,7 +7,7 @@
 // (phase 1), separate scale/rotate handles (phase 1), Wear/Publish in the
 // beta itself (phase 2; for now they hand the skin to the current editor),
 // cloud drafts and versions (phase 2; this browser autosaves, see draft.js).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useEffect, useRef, useState } from "react";
 import { loadAllSvgs } from "../engine/shapes/loadAllSvgs.js";
 import { svgCache } from "../engine/shapes/svgCache.js";
 import { decodeSkinCode } from "../engine/bonk/decode/decodeSkinBrowser";
@@ -98,6 +98,10 @@ export default function BetaEditor() {
   const shelfOpen = prefs.shapes;
   const setShelfOpen = useCallback((v) => setPrefs({ ...prefsRef.current, shapes: v }), [setPrefs]);
   const setSideOpen = (v) => setPrefs({ ...prefsRef.current, side: v });
+  const ghost = useMemo(
+    () => (prefs.ghost === "off" ? null : { when: prefs.ghost, opacity: prefs.ghostOpacity }),
+    [prefs.ghost, prefs.ghostOpacity]
+  );
   const closePreview = useCallback(() => setPrefs({ ...prefsRef.current, preview: false }), [setPrefs]);
   const [hints, setHints] = useState(() => {
     try {
@@ -368,6 +372,7 @@ export default function BetaEditor() {
             canvasBg="transparent"
             fill
             handles="separate"
+            ghost={ghost}
           />
         </div>
 

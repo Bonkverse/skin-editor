@@ -10,9 +10,13 @@ import { useCanvasCameraControls } from "../hooks/useCanvasCameraControls";
 // between side panels).
 // handles: "combined" (one handle scales and rotates; the current editor) or
 // "separate" (corner handles scale, a handle above rotates, snapping; the beta).
-export default function EditorCanvas({ shapes, camera, overlay, baseColor, canvasBg, onActivateOverlay, fill = false, handles = "combined" }) {
+export default function EditorCanvas({ shapes, camera, overlay, baseColor, canvasBg, onActivateOverlay, fill = false, handles = "combined", ghost = null }) {
   const canvasRef = useRef(null);
   useEffect(() => setHandleMode(handles), [handles]);
+  // Beta: how the selection is drawn see-through (useCanvasRenderer).
+  useEffect(() => {
+    if (canvasRef.current) canvasRef.current._ghost = ghost;
+  }, [ghost]);
   // The renderer reads whether the image is being edited from the canvas.
   useEffect(() => {
     if (canvasRef.current) canvasRef.current._overlayMode = overlay.overlayMode;

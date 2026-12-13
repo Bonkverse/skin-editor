@@ -7,7 +7,11 @@
 //   (selected shape + layers) are open. \ hides or shows both.
 const KEY = "bv-editor-beta:layout";
 // - preview: the bonk.io preview card (P).
-export const LAYOUT_DEFAULTS = { layout: "floating", shapes: true, side: true, preview: false };
+// - ghost / ghostOpacity: selected shapes drawn see-through "moving" (while
+//   dragged), "selected" (always) or "off" (Karol #15, Zorro).
+export const GHOST_WHEN = ["off", "moving", "selected"];
+export const GHOST_OPACITIES = [0.25, 0.5, 0.75];
+export const LAYOUT_DEFAULTS = { layout: "floating", shapes: true, side: true, preview: false, ghost: "moving", ghostOpacity: 0.5 };
 
 export function parseLayout(raw) {
   const out = { ...LAYOUT_DEFAULTS };
@@ -16,6 +20,8 @@ export function parseLayout(raw) {
   if (typeof raw.shapes === "boolean") out.shapes = raw.shapes;
   if (typeof raw.side === "boolean") out.side = raw.side;
   if (typeof raw.preview === "boolean") out.preview = raw.preview;
+  if (GHOST_WHEN.includes(raw.ghost)) out.ghost = raw.ghost;
+  if (GHOST_OPACITIES.includes(raw.ghostOpacity)) out.ghostOpacity = raw.ghostOpacity;
   return out;
 }
 
