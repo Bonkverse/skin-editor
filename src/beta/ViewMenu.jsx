@@ -45,6 +45,8 @@ export default function ViewMenu({ prefs, setPrefs, hints, toggleHints }) {
           <div className="be-view__label">Panels</div>
           {item("Floating over the canvas", prefs.layout === "floating", () => setPrefs({ ...prefs, layout: "floating" }))}
           {item("Beside the canvas", prefs.layout === "docked", () => setPrefs({ ...prefs, layout: "docked" }))}
+          <div className="be-view__label">bonk.io</div>
+          {item("Preview in every size", prefs.preview, () => setPrefs({ ...prefs, preview: !prefs.preview }), "P", "menuitemcheckbox")}
           <div className="be-view__label">Help</div>
           {item("Show hints", hints, toggleHints, null, "menuitemcheckbox")}
         </div>

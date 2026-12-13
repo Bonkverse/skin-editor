@@ -61,6 +61,10 @@ export function editorShapeIssues(s, meta) {
     return out;
   }
 
+  if (units.scale < 0) {
+    out.push({ level: "warn", code: "negative", msg: "negative scale — bonk.io draws it un-flipped (use Flip H/V instead)" });
+  }
+
   if (bonkScale > BONK_SCALE_MAX) {
     out.push({ level: "error", code: "large", msg: `scale ${bonkScale.toFixed(2)} > 10 — bonk resets it to 0.25` });
   } else if (bonkScale > 0 && bonkScale < BONK_SCALE_MIN) {
