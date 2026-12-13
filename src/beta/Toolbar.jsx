@@ -6,6 +6,7 @@ import { toast } from "../utils/toast";
 import Icon from "./Icon.jsx";
 import { keyFor } from "../keymap.js";
 import { originText } from "./draft.js";
+import { describeAdjusted } from "../engine/bonk/native.js";
 
 // quiet: the button itself says "Copied" (desktop), so no toast.
 async function copy(text, what, quiet = false) {
@@ -194,12 +195,17 @@ function RemixChip({ origin }) {
 export default function Toolbar({ shapes, buildCode, skinName, report, saved, compact = false, onWear, onPublish, onExport, onSkins, onHistory, historyOpen, cloud, lastSaved, keymap, origin = null }) {
   const empty = shapes.shapes.every((s) => s.hidden); // nothing would go into the skin
   const issues = report && !report.ok;
-  // Wear refuses skins bonk would change or show only as the base colour
-  // (owner, 2026-12-12); Copy and Publish stay allowed.
-  const wearBlock = report?.wear && !report.wear.ok ? report.wear.errors[0].msg : null;
+  // Wear refuses skins bonk would show only as the base colour, or with a
+  // value that isn't a number (owner, 2026-12-12); Copy and Publish stay
+  // allowed. Numbers bonk resets are worn, with a warning (2026-12-13, 2D).
+  const wear = report?.wear;
+  const wearBlock = wear && !wear.wearable ? wear.errors.find((e) => !e.adjust).msg : null;
+  const adjusted = wear && !wearBlock ? describeAdjusted(wear) : null;
   const wearTitle = wearBlock
     ? `Can't wear this: ${wearBlock}. You can still copy or publish it.`
-    : "Put this skin on your bonk.io account";
+    : adjusted
+      ? `Put this skin on your bonk.io account (${adjusted})`
+      : "Put this skin on your bonk.io account";
   const hidden = shapes.shapes.filter((s) => s.hidden).length;
   const hiddenNote = hidden > 0 && (
     <span className="be-meta" role="status" title="Hidden shapes stay in the editor; show them to put them back in the skin.">

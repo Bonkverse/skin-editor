@@ -11,6 +11,12 @@
 //   (Skin.fromObject keeps 0..16). Owner decision 2026-12-12: Wear refuses
 //   anything else, with no "wear anyway"; 17+ shapes can still be copied and
 //   published, for viewing.
+// - Adjusted (owner, 2026-12-13, RFC-0005 2D): a scale, angle or position
+//   that's a number but past bonk's limit is still an error here (so `ok`
+//   and the current editor are unchanged), marked `adjust: true`. The beta
+//   wears these with a warning (`wearable`, encodeWearable's allowAdjusted),
+//   as bonkverse.io does; it resets the value. Over 16 shapes, and values
+//   that aren't numbers, are never wearable.
 //
 // Warnings don't stop Wear: they're things bonk keeps but doesn't draw.
 import { encodeSkin } from "./encodeSkin.js";
@@ -37,13 +43,16 @@ const isNum = (v, max) => typeof v === "number" && Number.isFinite(v) && Math.ab
 export function nativeLayerIssues(l) {
   const out = [];
   const err = (field, code, msg) => out.push({ level: "error", field, code, msg });
+  // A number past the limit: bonk resets it, but the skin can still be worn.
+  const fix = (field, code, msg) => out.push({ level: "error", adjust: true, field, code, msg });
+  const past = (v, max) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) > max;
   const warn = (field, code, msg) => out.push({ level: "warn", field, code, msg });
 
   if (!isInt(l.id, NATIVE.ID_MIN, NATIVE.ID_MAX)) err("id", "id", `shape ${l.id} doesn't exist (1–115); bonk shows shape 1`);
-  if (!isNum(l.scale, NATIVE.SCALE_MAX)) err("scale", "scale", `scale ${l.scale} is outside ±10; bonk resets it to 0.25`);
-  if (!isNum(l.angle, NATIVE.ANGLE_MAX)) err("angle", "angle", `angle ${l.angle}° is outside ±9999°; bonk resets it to 0°`);
+  if (!isNum(l.scale, NATIVE.SCALE_MAX)) (past(l.scale, NATIVE.SCALE_MAX) ? fix : err)("scale", "scale", `scale ${l.scale} is outside ±10; bonk resets it to 0.25`);
+  if (!isNum(l.angle, NATIVE.ANGLE_MAX)) (past(l.angle, NATIVE.ANGLE_MAX) ? fix : err)("angle", "angle", `angle ${l.angle}° is outside ±9999°; bonk resets it to 0°`);
   for (const k of ["x", "y"]) {
-    if (!isNum(l[k], NATIVE.POS_MAX)) err(k, "pos", `${k} ${l[k]} is outside ±99999; bonk moves it to 0`);
+    if (!isNum(l[k], NATIVE.POS_MAX)) (past(l[k], NATIVE.POS_MAX) ? fix : err)(k, "pos", `${k} ${l[k]} is outside ±99999; bonk moves it to 0`);
   }
   for (const k of ["flipX", "flipY"]) {
     if (typeof l[k] !== "boolean") err(k, "flip", `${k} isn't true or false; bonk makes it false`);
@@ -63,15 +72,16 @@ export function nativeLayerIssues(l) {
 
 /**
  * The final skin { bc, layers } (bonk's order, layers[0] on top) →
- * { ok, errors, warnings }. Each issue has `layer` (index in `layers`, or
- * null for the whole skin). ok = wearable.
+ * { ok, errors, warnings, adjusted, wearable }. Each issue has `layer`
+ * (index in `layers`, or null for the whole skin). ok = bonk keeps it as it
+ * is; wearable = ok, or only `adjusted` errors (numbers bonk resets).
  */
 export function nativeSkinIssues(skin) {
   const errors = [];
   const warnings = [];
   if (!skin || typeof skin !== "object" || !Array.isArray(skin.layers)) {
     errors.push({ level: "error", layer: null, field: "skin", code: "skin", msg: "not a skin" });
-    return { ok: false, errors, warnings };
+    return result(errors, warnings);
   }
   if (!isInt(skin.bc, 0, NATIVE.COLOR_MAX)) {
     errors.push({ level: "error", layer: null, field: "bc", code: "color", msg: `base colour ${skin.bc} isn't a colour; bonk uses #448aff` });
@@ -92,7 +102,24 @@ export function nativeSkinIssues(skin) {
     }
     for (const issue of nativeLayerIssues(l)) (issue.level === "error" ? errors : warnings).push({ ...issue, layer });
   });
-  return { ok: errors.length === 0, errors, warnings };
+  return result(errors, warnings);
+}
+
+function result(errors, warnings) {
+  const adjusted = errors.filter((e) => e.adjust);
+  return { ok: errors.length === 0, errors, warnings, adjusted, wearable: adjusted.length === errors.length };
+}
+
+/**
+ * What to tell someone wearing a skin bonk adjusts, or null. Matches
+ * bonkverse.io's wording (skins/wearing.py describe_adjusted); shapes are
+ * numbered from the top, as bonk lists them.
+ */
+export function describeAdjusted(issues) {
+  const shapes = [...new Set((issues?.adjusted ?? []).map((e) => e.layer))];
+  if (shapes.length === 0) return null;
+  const which = shapes.length === 1 ? `shape ${shapes[0] + 1}` : `${shapes.length} shapes`;
+  return `bonk.io adjusts ${which} (too big, too small or too far out), so it may not look exactly as shown`;
 }
 
 /** Thrown by encodeWearable; `issues` is nativeSkinIssues's result. */
@@ -104,9 +131,14 @@ export class NotWearableError extends Error {
   }
 }
 
-/** The skin code for Wear, or a NotWearableError. Drafts use encodeSkin. */
-export function encodeWearable(skin) {
+/**
+ * The skin code for Wear, or a NotWearableError. Drafts use encodeSkin.
+ * allowAdjusted (the beta): numbers bonk resets don't stop it.
+ */
+export function encodeWearable(skin, { allowAdjusted = false } = {}) {
   const issues = nativeSkinIssues(skin);
-  if (!issues.ok) throw new NotWearableError(issues);
+  if (!(allowAdjusted ? issues.wearable : issues.ok)) {
+    throw new NotWearableError({ ...issues, errors: allowAdjusted ? issues.errors.filter((e) => !e.adjust) : issues.errors });
+  }
   return encodeSkin(skin);
 }

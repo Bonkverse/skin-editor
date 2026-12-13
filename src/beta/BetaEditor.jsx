@@ -1045,7 +1045,7 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
           name={skinName.resolved()}
           shapes={visibleShapes(shapes.shapes)}
           personal={personal}
-          wearErrors={report?.wear?.errors ?? []}
+          wearErrors={(report?.wear?.errors ?? []).filter((e) => !e.adjust)}
           published={published}
           origin={origin}
           ensureDraft={ensureDraft}

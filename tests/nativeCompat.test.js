@@ -20,7 +20,7 @@ import { encodeSkin } from "../src/engine/bonk/encodeSkin.js";
 import { decodeSkinCode } from "../src/engine/bonk/decode/decodeSkinNode.js";
 import { skinToEditor, editorToSkin, bonkLayerToShape } from "../src/engine/bonk/convert.js";
 import { editorShapeIssues } from "../src/engine/bonk/validate.js";
-import { nativeSkinIssues, encodeWearable, NotWearableError } from "../src/engine/bonk/native.js";
+import { nativeSkinIssues, encodeWearable, NotWearableError, describeAdjusted } from "../src/engine/bonk/native.js";
 
 // Codes bonk can't read (it falls back to its defaults).
 const UNREADABLE = ["blank", "garbage", "truncated"];
@@ -163,4 +163,38 @@ test("Wear's encoder refuses 17+ layers (and so 64+); the draft encoder still wr
     assert.equal(encodeSkin(byName(name).input), byName(name).code, name);
   }
   assert.equal(encodeWearable(byName("16-layers").input), byName("16-layers").code);
+});
+
+// RFC-0005 2D (owner, 2026-12-13): a number past bonk's limit is reset, but
+// the skin can still be worn, with a warning, in the beta and on the site.
+const plain = { id: 1, scale: 1, angle: 0, x: 0, y: 0, flipX: false, flipY: false, color: 0x112233 };
+
+test("a number past a limit is adjusted: wearable in the beta, still not ok for the current editor", () => {
+  for (const change of [{ scale: 11 }, { angle: -10000 }, { x: 100000 }, { y: -100000 }]) {
+    const skin = { bc: 0, layers: [plain, { ...plain, ...change }] };
+    const issues = nativeSkinIssues(skin);
+    assert.equal(issues.ok, false, JSON.stringify(change));
+    assert.equal(issues.wearable, true, JSON.stringify(change));
+    assert.equal(issues.adjusted.length, 1);
+    assert.throws(() => encodeWearable(skin), NotWearableError); // current editor: unchanged
+    assert.equal(encodeWearable(skin, { allowAdjusted: true }), encodeSkin(skin));
+    assert.equal(describeAdjusted(issues), "bonk.io adjusts shape 2 (too big, too small or too far out), so it may not look exactly as shown");
+  }
+});
+
+test("values that aren't numbers, and 17+ shapes, stay unwearable even with allowAdjusted", () => {
+  for (const skin of [
+    { bc: 0, layers: [{ ...plain, angle: NaN }] },
+    { bc: 0, layers: [{ ...plain, x: Infinity }] },
+    { bc: 0, layers: Array.from({ length: 17 }, () => ({ ...plain, scale: 20 })) },
+  ]) {
+    assert.equal(nativeSkinIssues(skin).wearable, false);
+    assert.throws(() => encodeWearable(skin, { allowAdjusted: true }), NotWearableError);
+  }
+});
+
+test("describeAdjusted counts shapes, and says nothing for a plain skin", () => {
+  const two = nativeSkinIssues({ bc: 0, layers: [{ ...plain, scale: 12, x: 200000 }, { ...plain, angle: 99999 }] });
+  assert.match(describeAdjusted(two), /^bonk\.io adjusts 2 shapes /);
+  assert.equal(describeAdjusted(nativeSkinIssues({ bc: 0, layers: [plain] })), null);
 });

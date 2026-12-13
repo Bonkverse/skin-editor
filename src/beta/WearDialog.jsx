@@ -4,8 +4,10 @@
 // Sends the final skin (hidden shapes left out) to bonkverse.io's
 // /api/skins/wear-code/, the endpoint the current editor and the site use, so
 // the server's checks, rate limits and token handling all apply. The code is
-// built by encodeWearable, which refuses anything bonk.io would change (the
-// button is already disabled then; the server refuses it too).
+// built by encodeWearable, which refuses skins over 16 shapes or with a value
+// that isn't a number (the button is already disabled then; the server
+// refuses them too). A skin with a number bonk resets is worn, with a warning
+// here and in the server's reply (`adjusted`; owner 2026-12-13, RFC-0005 2D).
 //
 // The server's replies (bonkverse skins/views/wear.py):
 // - 401 auth "bonkverse": signed out of the site -> sign-in link
@@ -16,7 +18,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiGet, apiPost } from "../api/bonkverse.js";
 import { BONKVERSE_BASE_URL } from "../config/env.js";
-import { encodeWearable } from "../engine/bonk/native.js";
+import { describeAdjusted, encodeWearable, nativeSkinIssues } from "../engine/bonk/native.js";
 import Icon from "./Icon.jsx";
 import SkinThumb from "./SkinThumb.jsx";
 import { toast } from "../utils/toast";
@@ -95,11 +97,12 @@ export default function WearDialog({ buildSkin, me, onClose }) {
   const [activeSlot, setActiveSlot] = useState(null);
   const newCode = useMemo(() => {
     try {
-      return encodeWearable(buildSkin());
+      return encodeWearable(buildSkin(), { allowAdjusted: true });
     } catch {
       return null;
     }
   }, [buildSkin]);
+  const adjusted = useMemo(() => describeAdjusted(nativeSkinIssues(buildSkin())), [buildSkin]);
   const open = useRef(true);
   useEffect(() => {
     open.current = true;
@@ -158,7 +161,7 @@ export default function WearDialog({ buildSkin, me, onClose }) {
   async function wear() {
     let code;
     try {
-      code = encodeWearable(buildSkin());
+      code = encodeWearable(buildSkin(), { allowAdjusted: true });
     } catch (e) {
       setMessage({ text: `Can't wear this skin: ${e.message}.`, kind: "error" });
       return;
@@ -185,8 +188,9 @@ export default function WearDialog({ buildSkin, me, onClose }) {
       // The slot shows its new skin straight away.
       setSlots((list) => (list ? list.map((x) => (x.number === data.slot ? { ...x, skin_code: code, default: false } : x)) : list));
       setStep("done");
-      setMessage({ text: `Applied to slot ${data.slot}.`, kind: "ok" });
-      toast(`Skin applied to slot ${data.slot}`, { type: "success" });
+      const note = data.adjusted || adjusted;
+      setMessage({ text: note ? `Applied to slot ${data.slot}, but ${note}.` : `Applied to slot ${data.slot}.`, kind: note ? "note" : "ok" });
+      toast(`Skin applied to slot ${data.slot}`, { type: note ? "warn" : "success" });
       return;
     }
     setStep("ready");
@@ -299,6 +303,11 @@ export default function WearDialog({ buildSkin, me, onClose }) {
               newCode={newCode}
               disabled={step === "wearing"}
             />
+            {adjusted && step !== "done" && (
+              <p className="be-dialog__msg be-dialog__msg--note be-wear__adjusted" role="note">
+                <Icon name="alert" size={14} /> It can be worn, but {adjusted}.
+              </p>
+            )}
             {message && <p className={`be-dialog__msg be-dialog__msg--${message.kind}`} role="status">{message.text}</p>}
             <div className="be-row be-dialog__actions">
               <button className="bv-btn" type="button" onClick={onClose}>
