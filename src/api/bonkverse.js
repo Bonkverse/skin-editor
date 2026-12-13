@@ -31,3 +31,19 @@ export async function apiPost(path, body, { onAuth } = {}) {
 
   return res.json().catch(() => ({ ok: false }));
 }
+/** A credentialed GET; same answers as apiPost (401s go to onAuth). */
+export async function apiGet(path, { onAuth } = {}) {
+  let res;
+  try {
+    res = await fetch(`${BONKVERSE_BASE_URL}${path}`, { credentials: "include" });
+  } catch {
+    return { ok: false, networkError: true };
+  }
+  if (res.status === 401) {
+    const d = await res.json().catch(() => ({}));
+    if (d.auth) { onAuth?.(d.auth, d); return { ok: false, handled: true }; }
+    return d;
+  }
+  const data = await res.json().catch(() => ({ ok: false }));
+  return { ...data, status: res.status };
+}
