@@ -2202,3 +2202,11 @@ kbd {
 .be-home .be-segmented__btn {
   white-space: nowrap;
 }
+
+/* The card badge stays clear of the ⋯ / ↗ button. */
+.be-card .be-card__badge {
+  max-width: calc(100% - 56px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

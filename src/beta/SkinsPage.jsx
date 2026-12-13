@@ -100,7 +100,10 @@ function DraftMenu({ draft, onDelete }) {
         <div className="bv-menu bv-menu--end be-card__popup" role="menu">
           {confirm ? (
             <div className="be-card__confirm">
-              <p>Delete “{draft.name}” and its version history? This can't be undone.</p>
+              <p>
+                Delete “{draft.name}” and its version history? This can't be undone.
+                {draft.published ? " The published skin stays on Bonkverse." : ""}
+              </p>
               <div className="be-row">
                 <button className="bv-btn be-btn--sm" type="button" onClick={() => setConfirm(false)}>
                   Keep it
@@ -186,7 +189,12 @@ export default function SkinsPage({ me }) {
   }
 
   const match = (s) => s.name.toLowerCase().includes(query.trim().toLowerCase());
-  const shownDrafts = (drafts ?? []).filter(match).sort(SORTS[sort].by);
+  // A published draft lives under Published (keeping its history) and shows
+  // here only while it has edits not yet published (owner, 2026-12-13).
+  // An older server doesn't say: those stay here, as before.
+  const inDrafts = (drafts ?? []).filter((d) => !d.published || d.unpublished_changes !== false);
+  const shownDrafts = inDrafts.filter(match).sort(SORTS[sort].by);
+  const keptWithPublished = (drafts?.length ?? 0) - inDrafts.length;
   const shownPublished = (published ?? []).filter(match).sort(SORTS[sort].by);
   const signInUrl = `${BONKVERSE_BASE_URL}/login/?next=${encodeURIComponent(window.location.href)}`;
   const imageUrl = (u) => (u?.startsWith("/") ? `${BONKVERSE_BASE_URL}${u}` : u);
@@ -212,7 +220,7 @@ export default function SkinsPage({ me }) {
           {account && (
             <div className="be-segmented" role="tablist" aria-label="Which skins">
               {[
-                ["drafts", `Drafts${drafts ? ` · ${drafts.length}` : ""}`],
+                ["drafts", `Drafts${drafts ? ` · ${inDrafts.length}` : ""}`],
                 ["published", `Published${published ? ` · ${published.length}` : ""}`],
               ].map(([id, label]) => (
                 <button key={id} className="be-segmented__btn" type="button" role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>
@@ -280,12 +288,12 @@ export default function SkinsPage({ me }) {
                     thumb={<SkinThumb code={d.skin_code} size={THUMB} />}
                     title={d.name}
                     meta={`${d.id === current ? "Last open · " : ""}${said("Edited", d.updated_at)} · ${d.shapes} shape${d.shapes === 1 ? "" : "s"}`}
-                    badge={d.published ? "Published" : null}
+                    badge={d.published ? "Unpublished edits" : null}
                     onOpen={() => open({ view: "edit", draft: d.id }, d.id)}
                     menu={<DraftMenu draft={d} onDelete={remove} />}
                   />
                 ))}
-            {drafts && drafts.length > 0 && shownDrafts.length === 0 && <li className="be-home__empty">No drafts called “{query}”.</li>}
+            {drafts && inDrafts.length > 0 && shownDrafts.length === 0 && <li className="be-home__empty">No drafts called “{query}”.</li>}
           </ul>
         ) : (
           <ul className="be-grid" aria-busy={published === null}>
@@ -301,7 +309,14 @@ export default function SkinsPage({ me }) {
                   thumb={s.skin_code ? <SkinThumb code={s.skin_code} size={THUMB} /> : <img className="be-thumbimg" src={imageUrl(s.image_url)} width={THUMB} height={THUMB} alt="" />}
                   title={s.name}
                   meta={`${said("Published", s.created_at)} · ▲ ${s.upvotes}`}
-                  onOpen={() => s.skin_code && open({ view: "edit", skin: encodeURIComponent(decodeURIComponent(s.skin_code)), published: s.id, name: s.name }, `p${s.id}`)}
+                  badge={s.unpublished_changes ? "Unpublished edits" : null}
+                  // Its draft, with its version history, if it has one;
+                  // else a new draft from the published skin.
+                  onOpen={() =>
+                    s.draft_id
+                      ? open({ view: "edit", draft: s.draft_id }, `p${s.id}`)
+                      : s.skin_code && open({ view: "edit", skin: encodeURIComponent(decodeURIComponent(s.skin_code)), published: s.id, name: s.name }, `p${s.id}`)
+                  }
                   menu={
                     <a className="bv-btn bv-btn--icon bv-btn--ghost be-btn--sm be-card__menu" href={s.page_url} target="_blank" rel="noopener noreferrer" title="Open its page on Bonkverse" aria-label={`Open the page of ${s.name}`}>
                       <Icon name="external" size={16} />
@@ -314,7 +329,9 @@ export default function SkinsPage({ me }) {
         )}
         {account && drafts && tab === "drafts" && (
           <p className="be-home__count">
-            {drafts.length} of {max} drafts. Each keeps a version history: a version after every burst of edits, plus each Save (Ctrl+S) and Publish.
+            {drafts.length} of {max} drafts used
+            {keptWithPublished > 0 ? `, ${keptWithPublished} of them kept with published skins (under Published)` : ""}. Each keeps a version
+            history: a version after every burst of edits, plus each Save (Ctrl+S) and Publish. Publishing a draft moves it to Published.
           </p>
         )}
       </main>

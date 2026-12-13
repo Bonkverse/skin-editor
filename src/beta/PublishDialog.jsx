@@ -193,8 +193,9 @@ export default function PublishDialog({
               {result.updated
                 ? ", with its votes and favourites kept. The old version is kept."
                 : "."}{" "}
-              {result.opened ? "Its page opened in a new tab." : ""} Publish
-              again from here to update it.
+              {result.opened ? "Its page opened in a new tab." : ""} This skin
+              now sits under Published on your Skins page; publish again from
+              here to update it.
             </p>
             <div className="be-row be-dialog__actions">
               <button className="bv-btn" type="button" onClick={onClose}>
