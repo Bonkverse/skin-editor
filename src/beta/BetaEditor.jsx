@@ -43,6 +43,9 @@ import { panelInsets, readLayout, togglePanels, writeLayout } from "./layoutPref
 import ViewMenu from "./ViewMenu.jsx";
 import WearDialog from "./WearDialog.jsx";
 import NativePreview from "./NativePreview.jsx";
+import ShortcutsDialog from "./ShortcutsDialog.jsx";
+import { readShortcuts, writeShortcuts } from "./shortcutPrefs.js";
+import { keymapFromPrefs, setKeymap, matchAction, keyFor, modFor } from "../keymap.js";
 import Icon from "./Icon.jsx";
 import {
   DEFAULT_BASE,
@@ -259,6 +262,22 @@ export default function BetaEditor() {
   }, []);
   const [quickAdd, setQuickAdd] = useState(false);
 
+  // Keyboard shortcuts: a preset plus any keys this person changed
+  // (ShortcutsDialog, src/keymap.js). The canvas reads the active keymap, so
+  // it's set while rendering, before anything shows its keys.
+  const [keyPrefs, setKeyPrefsState] = useState(readShortcuts);
+  const setKeyPrefs = useCallback((next) => {
+    setKeyPrefsState(next);
+    writeShortcuts(next);
+  }, []);
+  const keymap = useMemo(() => keymapFromPrefs(keyPrefs), [keyPrefs]);
+  setKeymap(keymap);
+  useEffect(() => () => setKeymap(null), []);
+  const keymapRef = useRef(keymap);
+  keymapRef.current = keymap;
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
+
   // Stable, so the memoised shelf doesn't redraw while shapes change.
   // addShape is read through a ref because useShapesEditor makes a new one
   // each render.
@@ -274,18 +293,17 @@ export default function BetaEditor() {
     setRecent((list) => pushRecent(list, id));
   }, []);
 
-  // Q opens quick add, unless someone is typing.
+  // Q opens quick add, \ hides or shows the panels, P the bonk.io preview
+  // (by default: the keys come from the keymap), unless someone is typing.
   useEffect(() => {
     function onKey(e) {
-      if (!["q", "Q", "\\", "p", "P"].includes(e.key)) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const hit = matchAction(e, keymapRef.current);
+      if (!hit || !["quickAdd", "togglePanels", "preview"].includes(hit.action)) return;
       const t = document.activeElement;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       e.preventDefault();
-      // \ hides or shows the panels.
-      if (e.key === "\\") setPrefs(togglePanels(prefsRef.current));
-      // P opens or closes the bonk.io preview (desktop).
-      else if (e.key === "p" || e.key === "P") setPrefs({ ...prefsRef.current, preview: !prefsRef.current.preview });
+      if (hit.action === "togglePanels") setPrefs(togglePanels(prefsRef.current));
+      else if (hit.action === "preview") setPrefs({ ...prefsRef.current, preview: !prefsRef.current.preview });
       else setQuickAdd(true);
     }
     window.addEventListener("keydown", onKey);
@@ -340,7 +358,7 @@ export default function BetaEditor() {
           <button className="bv-btn be-btn--sm" type="button" onClick={fit}>
             Fit
           </button>
-          {!phone && <ViewMenu prefs={prefs} setPrefs={setPrefs} hints={hints} toggleHints={toggleHints} />}
+          {!phone && <ViewMenu prefs={prefs} setPrefs={setPrefs} hints={hints} toggleHints={toggleHints} onShortcuts={openShortcuts} />}
           {overlay.overlayMode && (
             <button className="bv-btn bv-btn--primary be-btn--sm" type="button" onClick={overlay.stopEditing} title="Back to the shapes · Esc or O">
               Editing image · Done
@@ -382,8 +400,7 @@ export default function BetaEditor() {
         {!phone && hints && !prefs.preview && (
           <div className="be-hints">
             <span>
-              <kbd>Drag</kbd> moves (<kbd>Alt</kbd>: no snapping) · <kbd>corners</kbd> resize · <kbd>dot</kbd> rotates (<kbd>Shift</kbd>: 15°) ·{" "}
-              <kbd>Space</kbd>+drag pans · <kbd>Q</kbd> adds a shape · <kbd>\</kbd> hides panels · drop an image to trace
+              <Hints keymap={keymap} />
             </span>
             <button className="be-link-btn" type="button" onClick={toggleHints}>
               Hide hints
@@ -397,7 +414,7 @@ export default function BetaEditor() {
   return (
     <div className={`be-app ${phone ? "be-app--phone" : ""}`}>
       <SiteHeader me={me} />
-      <Toolbar shapes={shapes} buildCode={buildCode} skinName={skinName} report={report} saved={saved} compact={phone} onWear={openWear} />
+      <Toolbar shapes={shapes} buildCode={buildCode} skinName={skinName} report={report} saved={saved} compact={phone} onWear={openWear} keymap={keymap} />
       {previous && (
         <div className="be-notice" role="status">
           <span>
@@ -482,9 +499,60 @@ export default function BetaEditor() {
         </div>
       )}
 
+      {shortcutsOpen && <ShortcutsDialog prefs={keyPrefs} setPrefs={setKeyPrefs} onClose={() => setShortcutsOpen(false)} />}
       {wearOpen && <WearDialog buildSkin={buildWearSkin} me={me} onClose={() => setWearOpen(false)} />}
       {quickAdd && svgsReady && <QuickAdd onAdd={addShape} onClose={() => setQuickAdd(false)} recent={recent} personal={personal} />}
       <Toasts />
     </div>
+  );
+}
+
+// The hints line, with this person's keys.
+function Hints({ keymap }) {
+  const mod = (name) => modFor(name, keymap);
+  const moveMods = [
+    mod("straight") && [mod("straight"), "straight line"],
+    mod("lockY") && [mod("lockY"), "sideways only"],
+    mod("lockX") && [mod("lockX"), "up and down only"],
+    mod("noSnap") && [mod("noSnap"), "no snapping"],
+  ].filter(Boolean);
+  const key = (id) => keyFor(id, keymap);
+  const tail = [
+    key("quickAdd") && [key("quickAdd"), "adds a shape"],
+    key("togglePanels") && [key("togglePanels"), "hides panels"],
+  ].filter(Boolean);
+  return (
+    <>
+      <kbd>Drag</kbd> moves
+      {moveMods.length > 0 && (
+        <>
+          {" ("}
+          {moveMods.map(([k, what], i) => (
+            <span key={what}>
+              {i > 0 && ", "}
+              <kbd>{k}</kbd>: {what}
+            </span>
+          ))}
+          {")"}
+        </>
+      )}
+      {" · "}
+      <kbd>corners</kbd> resize · <kbd>dot</kbd> rotates
+      {mod("snapRotate") && (
+        <>
+          {" ("}
+          <kbd>{mod("snapRotate")}</kbd>: 15°)
+        </>
+      )}
+      {" · "}
+      <kbd>Space</kbd>+drag pans
+      {tail.map(([k, what]) => (
+        <span key={what}>
+          {" · "}
+          <kbd>{k}</kbd> {what}
+        </span>
+      ))}
+      {" · drop an image to trace"}
+    </>
   );
 }

@@ -21,6 +21,7 @@ import { imageBox } from "../engine/overlay";
 import { svgCache } from "../engine/shapes/svgCache";
 import { BALL_RADIUS_PX } from "../engine/bonk/constants";
 import { toast } from "../utils/toast";
+import { matchAction, held, constrainMove } from "../keymap";
 
 export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
   const shapesRef = useRef(shapes.shapes);
@@ -82,29 +83,34 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
 
     function onKeyDown(e) {
       if (isTyping()) return;
-      const ctrl = e.ctrlKey || e.metaKey;
-      const shift = e.shiftKey;
+      // Which action the key does (src/keymap.js). The current editor uses
+      // the default keymap; the beta's can be changed (Shortcuts dialog).
+      const hit = matchAction(e);
+      if (!hit) return;
+      const { action, big } = hit;
 
       const image = imageApiRef.current;
-      if ((e.key === "o" || e.key === "O") && overlayRef.current.src && !ctrl) {
+      if (action === "editImage") {
+        if (!overlayRef.current.src) return;
         toggleOverlayModeRef.current();
         if (image.undo) toast(overlayModeRef.current ? "Back to the shapes" : "Editing the reference image", { type: "info", duration: 1400 });
         else toast(overlayModeRef.current ? "Overlay mode off" : "Overlay mode on", { type: "info", duration: 1400 });
         return;
       }
 
+      const NUDGE = { nudgeLeft: [-1, 0], nudgeRight: [1, 0], nudgeUp: [0, -1], nudgeDown: [0, 1] };
+
       // Beta, while editing the reference image: undo/redo and arrows act on
       // the image; shape shortcuts (delete, copy, paste…) wait.
       if (image.undo && overlayModeRef.current) {
-        if (ctrl && e.key.toLowerCase() === "z" && !shift) { e.preventDefault(); image.undo(); return; }
-        if (ctrl && (e.key.toLowerCase() === "y" || (shift && e.key.toLowerCase() === "z"))) { e.preventDefault(); image.redo(); return; }
-        if (e.key === "Escape") { image.stopEditing(); return; }
-        const d = shift ? 10 : 1;
-        const arrows = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] };
-        if (arrows[e.key]) {
+        if (action === "undo") { e.preventDefault(); image.undo(); return; }
+        if (action === "redo") { e.preventDefault(); image.redo(); return; }
+        if (action === "deselect") { image.stopEditing(); return; }
+        if (NUDGE[action]) {
           e.preventDefault();
-          const [dx, dy] = arrows[e.key];
-          image.update((o) => ({ x: o.x + dx, y: o.y + dy }));
+          const d = big ? 10 : 1;
+          const [dx, dy] = NUDGE[action];
+          image.update((o) => ({ x: o.x + dx * d, y: o.y + dy * d }));
         }
         return;
       }
@@ -117,15 +123,16 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
 
       // Beta: Ctrl+A selects every shape that can be selected (not hidden or
       // locked), instead of the page's text.
-      if (ctrl && e.key.toLowerCase() === "a" && getHandleMode() === "separate") {
+      if (action === "selectAll") {
+        if (getHandleMode() !== "separate") return;
         e.preventDefault();
         setSelectedRef.current(allShapes.map((s, i) => (s.hidden || s.locked ? -1 : i)).filter((i) => i >= 0));
         return;
       }
-      if (ctrl && e.key === "z") { e.preventDefault(); undoRef.current(); return; }
-      if (ctrl && (e.key === "y" || (shift && e.key === "z"))) { e.preventDefault(); redoRef.current(); return; }
+      if (action === "undo") { e.preventDefault(); undoRef.current(); return; }
+      if (action === "redo") { e.preventDefault(); redoRef.current(); return; }
 
-      if (ctrl && e.key === "v") {
+      if (action === "paste") {
         e.preventDefault();
         const clip = clipboardRef.current;
         if (clip && clip.length > 0) {
@@ -146,13 +153,13 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
         return;
       }
 
-      if (e.key === "Escape") {
+      if (action === "deselect") {
         if (overlayModeRef.current) toggleOverlayModeRef.current();
         else clearSelectionRef.current();
         return;
       }
 
-      if (e.key === "Backspace" || e.key === "Delete") {
+      if (action === "delete") {
         e.preventDefault();
         if (hasMulti) { const n = selected.length; deleteSelectedRef.current(); toast(`Deleted ${n} shapes`, { type: "warn", duration: 1800 }); return; }
         if (idx !== null && !shape?.locked) {
@@ -162,18 +169,21 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
         return;
       }
 
-      const step = shift ? 10 : 1;
-      if (e.key === "ArrowLeft")  { e.preventDefault(); hasMulti ? nudgeSelectedRef.current(-step, 0) : (shape && updateShapeRef.current(idx, { x: shape.x - step })); return; }
-      if (e.key === "ArrowRight") { e.preventDefault(); hasMulti ? nudgeSelectedRef.current(step, 0)  : (shape && updateShapeRef.current(idx, { x: shape.x + step })); return; }
-      if (e.key === "ArrowUp")    { e.preventDefault(); hasMulti ? nudgeSelectedRef.current(0, -step) : (shape && updateShapeRef.current(idx, { y: shape.y - step })); return; }
-      if (e.key === "ArrowDown")  { e.preventDefault(); hasMulti ? nudgeSelectedRef.current(0, step)  : (shape && updateShapeRef.current(idx, { y: shape.y + step })); return; }
+      if (NUDGE[action]) {
+        e.preventDefault();
+        const step = big ? 10 : 1;
+        const dx = NUDGE[action][0] * step, dy = NUDGE[action][1] * step;
+        if (hasMulti) nudgeSelectedRef.current(dx, dy);
+        else if (shape) updateShapeRef.current(idx, { x: shape.x + dx, y: shape.y + dy });
+        return;
+      }
 
       // ── Copy: works for single or multi-select ─────────────────
       // Must run BEFORE the single-shape guard below so multi-select copy
       // isn't blocked by `shape` only referring to the first selected index.
       // Locked shapes are excluded — copying a locked shape's data is fine,
       // but conventionally locked = "don't touch", so we skip them.
-      if (ctrl && e.key === "c") {
+      if (action === "copy") {
         e.preventDefault();
         const copyable = selected.filter(i => allShapes[i] && !allShapes[i].locked);
         if (copyable.length === 0) return;
@@ -187,7 +197,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
 
       // ── Duplicate: works for single or multi-select ─────────────
       // Ctrl+D duplicates in place (no offset) — same convention as paste.
-      if (ctrl && e.key === "d") {
+      if (action === "duplicate") {
         e.preventDefault();
         const dupeable = selected.filter(i => allShapes[i] && !allShapes[i].locked);
         if (dupeable.length === 0) return;
@@ -205,17 +215,14 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       }
 
       if (idx === null || !shape || shape.locked) return;
-      if (e.key === "r" || e.key === "R") {
-        e.preventDefault();
-        const d = (5 * Math.PI) / 180;
-        if (hasMulti) { updateSelectedRef.current({ angle: shape.angle + (shift ? -d : d) }); return; }
-        updateShapeRef.current(idx, { angle: shape.angle + (shift ? -d : d) });
-        return;
-      }
-      if (e.key === "[") { e.preventDefault(); hasMulti ? updateSelectedRef.current({ scale: Math.max(0.05, shape.scale * 0.95) }) : updateShapeRef.current(idx, { scale: Math.max(0.05, shape.scale * 0.95) }); return; }
-      if (e.key === "]") { e.preventDefault(); hasMulti ? updateSelectedRef.current({ scale: shape.scale * 1.05 }) : updateShapeRef.current(idx, { scale: shape.scale * 1.05 }); return; }
-      if (e.key === "x" || e.key === "X") { e.preventDefault(); hasMulti ? updateSelectedRef.current({ flipX: !shape.flipX }) : updateShapeRef.current(idx, { flipX: !shape.flipX }); return; }
-      if (e.key === "y" || e.key === "Y") { e.preventDefault(); hasMulti ? updateSelectedRef.current({ flipY: !shape.flipY }) : updateShapeRef.current(idx, { flipY: !shape.flipY }); return; }
+      const apply = (change) => (hasMulti ? updateSelectedRef.current(change) : updateShapeRef.current(idx, change));
+      const d = (5 * Math.PI) / 180;
+      if (action === "rotateCw") { e.preventDefault(); apply({ angle: shape.angle + d }); return; }
+      if (action === "rotateCcw") { e.preventDefault(); apply({ angle: shape.angle - d }); return; }
+      if (action === "scaleDown") { e.preventDefault(); apply({ scale: Math.max(0.05, shape.scale * 0.95) }); return; }
+      if (action === "scaleUp") { e.preventDefault(); apply({ scale: shape.scale * 1.05 }); return; }
+      if (action === "flipX") { e.preventDefault(); apply({ flipX: !shape.flipX }); return; }
+      if (action === "flipY") { e.preventDefault(); apply({ flipY: !shape.flipY }); return; }
     }
 
     window.addEventListener("keydown", onKeyDown);
@@ -483,7 +490,8 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       function onMove(ev) {
         if (canvas._gesture) return; // two fingers down: pinch/pan, not this drag
         const w = toWorld(ev.clientX, ev.clientY);
-        const p = snapMove(ev, startCenter.x + w.x - worldStart.x, startCenter.y + w.y - worldStart.y, targets);
+        const m = moveBy(ev, w.x - worldStart.x, w.y - worldStart.y);
+        const p = snapMove(ev, startCenter.x + m.dx, startCenter.y + m.dy, targets, m);
         moveSelectedRef.current(startPositions, p.x - startCenter.x, p.y - startCenter.y, { commit: false });
       }
       function onUp() {
@@ -550,7 +558,8 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       function onMove(ev) {
         if (canvas._gesture) return; // two fingers down: pinch/pan, not this drag
         const w = toWorld(ev.clientX, ev.clientY);
-        const p = snapMove(ev, startX + (w.x - worldStart.x), startY + (w.y - worldStart.y), targets);
+        const m = moveBy(ev, w.x - worldStart.x, w.y - worldStart.y);
+        const p = snapMove(ev, startX + m.dx, startY + m.dy, targets, m);
         currentX = p.x;
         currentY = p.y;
         updateShapeRef.current(index, { x: currentX, y: currentY }, { commit: false });
@@ -567,15 +576,25 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
 
     // ── Snapping (separate-handle mode only) ───────────────────
     // A moved centre snaps to the ball's middle lines and other shapes'
-    // centres; Alt turns it off. Guides are drawn by useCanvasRenderer.
-    function snapMove(ev, x, y, targets) {
-      if (getHandleMode() !== "separate" || ev.altKey) {
+    // centres; the "noSnap" modifier (Alt) turns it off. An axis held still
+    // (moveBy) doesn't snap. Guides are drawn by useCanvasRenderer.
+    function snapMove(ev, x, y, targets, m = {}) {
+      if (getHandleMode() !== "separate" || held(ev, "noSnap")) {
         canvas._guides = null;
         return { x, y };
       }
-      const p = snapPoint(x, y, targets, SNAP_PX / cameraRef.current.zoom);
+      const t = { xs: m.keepX ? [] : targets.xs, ys: m.keepY ? [] : targets.ys };
+      const p = snapPoint(x, y, t, SNAP_PX / cameraRef.current.zoom);
       canvas._guides = p.guides;
       return p;
+    }
+
+    // A drag's offset with the beta's axis modifiers applied (src/keymap.js):
+    // straight line, keep X or keep Y. They're read on each move, so Shift
+    // can be pressed after the drag starts (Shift+click still selects).
+    function moveBy(ev, dx, dy) {
+      if (getHandleMode() !== "separate") return { dx, dy, keepX: false, keepY: false };
+      return constrainMove(ev, dx, dy);
     }
 
     // Follows the pointer until it's released; onMove gets each move event.
@@ -595,7 +614,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       window.addEventListener("pointercancel", up);
     }
 
-    // ── Rotate handle (one shape): Shift snaps to 15° ──────────
+    // ── Rotate handle (one shape): "snapRotate" (Shift) snaps to 15°
     function startRotate(index, shape, worldStart) {
       const c = { x: shape.x, y: shape.y };
       const a0 = Math.atan2(worldStart.y - c.y, worldStart.x - c.x);
@@ -603,7 +622,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       follow((ev) => {
         const w = toWorld(ev.clientX, ev.clientY);
         let angle = startAngle + (Math.atan2(w.y - c.y, w.x - c.x) - a0);
-        if (ev.shiftKey) angle = snapAngle(angle);
+        if (held(ev, "snapRotate")) angle = snapAngle(angle);
         updateShapeRef.current(index, { angle }, { commit: false });
       }, () => updateShapeRef.current(index, {}, { commit: true }));
     }
@@ -630,7 +649,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
         let turn = 0, k = 1;
         if (mode === "rotate") {
           turn = Math.atan2(w.y - center.y, w.x - center.x) - a0;
-          if (ev.shiftKey) turn = snapAngle(turn);
+          if (held(ev, "snapRotate")) turn = snapAngle(turn);
         } else {
           k = Math.hypot(w.x - center.x, w.y - center.y) / d0;
         }
@@ -701,7 +720,8 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       follow((ev) => {
         const w = toWorld(ev.clientX, ev.clientY);
         // Snaps to the ball's middle lines (Alt: no snapping).
-        const p = snapMove(ev, sx + (w.x - worldStart.x), sy + (w.y - worldStart.y), { xs: [0], ys: [0] });
+        const m = moveBy(ev, w.x - worldStart.x, w.y - worldStart.y);
+        const p = snapMove(ev, sx + m.dx, sy + m.dy, { xs: [0], ys: [0] }, m);
         setOverlayRef.current({ x: p.x, y: p.y });
       }, imageDone);
     }
@@ -713,7 +733,7 @@ export function useCanvasInteraction(canvasRef, shapes, camera, overlay) {
       follow((ev) => {
         const w = toWorld(ev.clientX, ev.clientY);
         let angle = startAngle + (Math.atan2(w.y - c.y, w.x - c.x) - a0);
-        if (ev.shiftKey) angle = snapAngle(angle);
+        if (held(ev, "snapRotate")) angle = snapAngle(angle);
         setOverlayRef.current({ angle });
       }, imageDone);
     }
