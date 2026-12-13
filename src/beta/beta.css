@@ -2512,3 +2512,59 @@ kbd {
   width: 24px;
   height: 24px;
 }
+
+/* Copy code / Copy link say "Copied ✓" in place, without changing size. */
+.be-copy {
+  display: inline-grid;
+}
+.be-copy__label,
+.be-copy__done {
+  grid-area: 1 / 1;
+  transition: opacity var(--bv-fade) var(--bv-ease-out), transform var(--bv-fade) var(--bv-ease-out);
+}
+.be-copy__done {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.be-copy--done .be-copy__label {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+.be-copy--done .be-copy__done {
+  opacity: 1;
+  transform: none;
+  color: var(--bv-link);
+}
+.be-copy__done:empty::before {
+  content: "Copied ✓";
+}
+
+/* A number field holding something that isn't a number. */
+.be-field .be-field__input--bad,
+.be-field .be-field__input--bad:focus,
+.be-field .be-field__input--bad:focus-visible {
+  border-color: var(--bv-danger);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--bv-danger);
+}
+.be-field__hint {
+  color: var(--bv-danger);
+  font-size: var(--bv-text-xs);
+  animation: be-fade var(--bv-fade) var(--bv-ease-out);
+}
+@keyframes be-shake-a {
+  20%, 60% { transform: translateX(-3px); }
+  40%, 80% { transform: translateX(3px); }
+}
+@keyframes be-shake-b {
+  20%, 60% { transform: translateX(-3px); }
+  40%, 80% { transform: translateX(3px); }
+}
+.be-shake-0 { animation: be-shake-a 240ms var(--bv-ease-out); }
+.be-shake-1 { animation: be-shake-b 240ms var(--bv-ease-out); }
+
+/* Shape tiles press down, so adding a shape is felt. */
+.be-tile:active {
+  transform: scale(0.94);
+  transition: transform var(--bv-press) var(--bv-ease-out);
+}
