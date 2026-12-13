@@ -13,6 +13,8 @@ The part of the editor that the RFC-0005 rebuild keeps: everything that knows ab
 | `bonk/importSkin.js` | Checks an untrusted skin JSON file and converts it |
 | `bonk/validate.js` | What bonk.io would break, drop or not draw (pure; the toasts are in `src/validationToasts.js`) |
 | `bonk/native.js` | Strict wearable checks on the final `{ bc, layers }` (what bonk's makeSafe would change, 17+ layers) and `encodeWearable` for Wear |
+| `bonk/nativePreview.js` | How bonk.io draws its previews: sizes, tiny-layer skip, team hues, makeSafe |
+| `geometry/` | Headless skin geometry (no React, no browser): shape outlines from the SVGs, layer transforms, masks, what each layer visibly adds, contours, pixels |
 | `render/` | Skin → SVG, SVG → PNG, render limits (also used by `server.js`) |
 | `shapes/` | Loading the 115 shape SVGs (browser and Node) into `svgCache`, with their centres |
 | `canvas/` | Drawing shapes and selection on the editor canvas, hit testing, screen ↔ world coordinates, the colourised-shape cache |
