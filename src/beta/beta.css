@@ -1245,6 +1245,50 @@ kbd {
   height: 36px;
 }
 
+/* ── Eyedropper and Shift colours (RFC-0005 3A) ── */
+.be-eyedropper {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bv-space-1);
+}
+/* Greyed out where the browser can't pick from the screen; still hoverable
+   so its tooltip says why, and a click says it too. */
+.be-eyedropper[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.be-shift {
+  border-top: 1px solid var(--bv-divider);
+  padding-top: var(--bv-space-2);
+}
+.be-shift__summary {
+  cursor: pointer;
+  color: var(--bv-heading);
+  font-size: var(--bv-text-sm);
+  font-weight: 600;
+}
+.be-shift[open] > .be-shift__summary {
+  margin-bottom: var(--bv-space-2);
+}
+.be-shift__row {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr 3rem;
+  align-items: center;
+  gap: var(--bv-space-2);
+  font-size: var(--bv-text-xs);
+  color: var(--bv-muted);
+}
+.be-shift__range {
+  width: 100%;
+  accent-color: var(--bv-action);
+}
+.be-shift__value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--bv-text);
+}
+
 /* ── Floating panels (default desktop layout) ─────────────────────────────
    The canvas fills the work area and the panels float over it as cards,
    like the current editor's spacious look. Widths match layoutPrefs.js
