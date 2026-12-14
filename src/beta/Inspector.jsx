@@ -1,8 +1,11 @@
 // The inspector: the selected shape's colour, position, size and angle in
 // bonk.io units, flips and order. With nothing selected, the ball's base
-// colour or, switched to Canvas, the editor area's colour (only for you). The colour picker is the current editor's (React Aria), restyled
-// in beta.css. Eyedropper, palette and layer labels come in phase 3.
-import { memo, useCallback, useRef } from "react";
+// colour or, switched to Canvas, the editor area's colour (only for you).
+// The colour picker is the current editor's (React Aria), restyled in
+// beta.css, with its Recent row (saved on the account, useRecentColours).
+// Around it (RFC-0005 3A): the eyedropper, the skin's own colours and
+// Shift colours.
+import { memo, useCallback, useMemo, useRef } from "react";
 import ShapeThumbnail from "../components/ShapeThumbnail";
 import { shapeName } from "../engine/shapes/catalog.js";
 import { displayName } from "./personal.js";
@@ -21,6 +24,9 @@ import NumberField from "./NumberField.jsx";
 import { ImagePanel, ImageStart, ImageSwatches } from "./ReferenceImage.jsx";
 import { keyFor } from "../keymap.js";
 import { toast } from "../utils/toast";
+import { skinColours } from "./colours.js";
+import { EYEDROPPER_UNSUPPORTED, eyedropperSupported } from "./eyedropper.js";
+import ShiftColours from "./ShiftColours.jsx";
 
 // "Flip horizontally · X" with this person's key, or just the label.
 const withKey = (label, action) => (keyFor(action) ? `${label} · ${keyFor(action)}` : label);
@@ -32,8 +38,34 @@ function themeCanvas() {
   return /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : DEFAULT_CANVAS_BG;
 }
 
-export default function Inspector({ shapes, baseColor, setBaseColor, personal, updatePersonal, image, canvas = null, colourFor = "ball", setColourFor = () => {} }) {
+/**
+ * The eyedropper button. Where the browser has no EyeDropper (Firefox,
+ * Safari) it stays visible but greyed out, and says why (owner, 2026-12-13).
+ */
+function Eyedropper({ onPick }) {
+  const ok = eyedropperSupported();
+  return (
+    <button
+      type="button"
+      className="bv-btn be-btn--sm be-eyedropper"
+      aria-disabled={!ok || undefined}
+      title={ok ? withKey("Pick a colour from anywhere on screen", "eyedropper") : EYEDROPPER_UNSUPPORTED}
+      onClick={onPick}
+    >
+      <Icon name="pipette" size={16} /> Pick from screen
+    </button>
+  );
+}
+
+/** "In this skin": the ball's colour and the shapes', most used first. */
+function SkinSwatches({ shapes, baseColor, onPick }) {
+  const colors = useMemo(() => skinColours(shapes, baseColor), [shapes, baseColor]);
+  return <ImageSwatches colors={colors} onPick={onPick} label="In this skin" />;
+}
+
+export default function Inspector({ shapes, baseColor, setBaseColor, personal, updatePersonal, image, canvas = null, colourFor = "ball", setColourFor = () => {}, onPickColour = () => {} }) {
   const sel = shapes.selectedIndices;
+  const ball = useMemo(() => ({ color: baseColor, set: setBaseColor }), [baseColor, setBaseColor]);
 
   // Stable colour handlers (the shapes API object is new every render).
   const api = useRef(shapes);
@@ -101,14 +133,18 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
                 );
               })}
             </div>
-            <Picker key="canvas" color={canvas.isDefault ? themeCanvas() : canvas.canvasBg} onPreview={canvas.setCanvasBg} onCommit={canvas.setCanvasBg} />
+            <Picker key="canvas" color={canvas.isDefault ? themeCanvas() : canvas.canvasBg} onPreview={canvas.setCanvasBg} onCommit={canvas.setCanvasBg} showSaved={false} />
+            <Eyedropper onPick={onPickColour} />
             <p className="be-panel-note">Only for you, in this browser; the current editor uses it too. Your skin doesn't change.</p>
           </>
         ) : (
           <>
             <Picker key="base" color={baseColor} onPreview={setBaseColor} onCommit={setBaseColor} />
+            <Eyedropper onPick={onPickColour} />
+            <SkinSwatches shapes={shapes.shapes} baseColor={baseColor} onPick={setBaseColor} />
             <ImageSwatches colors={imageColors} onPick={setBaseColor} label="From the reference image" />
             <p className="be-panel-note">The ball's base colour is part of the skin. Select a shape on the ball or in Layers to edit it.</p>
+            <ShiftColours shapes={shapes} indices={null} ball={ball} title="Shift every colour in the skin" />
           </>
         )}
         {image && <ImageStart image={image} />}
@@ -127,7 +163,10 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
           </button>
         </div>
         <Picker key={`sel-${selKey}`} color={first.color} onPreview={previewColor} onCommit={commitColor} />
+        <Eyedropper onPick={onPickColour} />
+        <SkinSwatches shapes={shapes.shapes} baseColor={baseColor} onPick={commitColor} />
         <ImageSwatches colors={imageColors} onPick={commitColor} label="From the reference image" />
+        <ShiftColours key={`shift-${selKey}`} shapes={shapes} indices={sel} title="Shift their colours" />
         <div className="be-row">
           <button className="bv-btn be-btn--sm" type="button" title={withKey("Flip horizontally", "flipX")} onClick={() => shapes.updateSelectedShapes({ flipX: !first.flipX })}>
             Flip H
@@ -179,6 +218,8 @@ export default function Inspector({ shapes, baseColor, setBaseColor, personal, u
         </button>
       </div>
       <Picker color={s.color} onPreview={previewColor} onCommit={commitColor} />
+      <Eyedropper onPick={onPickColour} />
+      <SkinSwatches shapes={shapes.shapes} baseColor={baseColor} onPick={commitColor} />
       <ImageSwatches colors={imageColors} onPick={commitColor} label="From the reference image" />
       <div className="be-fields">
         <NumberField label="X" value={f.x} onCommit={set("x")} />

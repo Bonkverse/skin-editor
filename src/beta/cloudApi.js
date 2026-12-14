@@ -13,3 +13,9 @@ export const api = {
   nameVersion: (id, n, label, onAuth) => apiPost(`/api/drafts/${id}/versions/${n}/`, new URLSearchParams({ label }), { onAuth }),
   published: (onAuth) => apiGet("/api/my-skins/", { onAuth }),
 };
+
+// The editor settings that follow the account (skins/views/editor_settings.py).
+export const settingsApi = {
+  get: () => apiGet("/api/editor-settings/"),
+  saveRecent: (colours) => apiPost("/api/editor-settings/", new URLSearchParams({ recent_colours: JSON.stringify(colours) })),
+};

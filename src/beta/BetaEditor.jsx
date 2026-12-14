@@ -64,6 +64,10 @@ import { readTourDone } from "./tourSteps.js";
 import { readShortcuts, writeShortcuts } from "./shortcutPrefs.js";
 import { keymapFromPrefs, setKeymap, matchAction, keyFor, modFor, titleWith } from "../keymap.js";
 import Icon from "./Icon.jsx";
+import { normalHex } from "./colours.js";
+import { EYEDROPPER_UNSUPPORTED, eyedropperSupported } from "./eyedropper.js";
+import { useRecentColours } from "./useRecentColours.js";
+import { pushRecentColor } from "../utils/recentColors";
 import {
   DEFAULT_BASE,
   DEFAULT_NAME,
@@ -104,6 +108,7 @@ function fitCamera(w, h, insets = { left: 0, right: 0 }) {
 
 export default function BetaEditor({ me, route = { view: "edit" } }) {
   const shapes = useShapesEditor({ selectChanged: true });
+  useRecentColours(me);
   const camera = useCamera();
   // Editing the reference image starts with no shapes selected, so the
   // inspector and shortcuts are the image's.
@@ -394,12 +399,13 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
     setRecent((list) => pushRecent(list, id));
   }, []);
 
+  const pickColourRef = useRef(null); // the eyedropper, set further down
   // Q opens quick add, \ hides or shows the panels, P the bonk.io preview
   // (by default: the keys come from the keymap), unless someone is typing.
   useEffect(() => {
     function onKey(e) {
       const hit = matchAction(e, keymapRef.current);
-      if (!hit || !["quickAdd", "togglePanels", "preview", "help", "save", "openSkins"].includes(hit.action)) return;
+      if (!hit || !["quickAdd", "togglePanels", "preview", "help", "save", "openSkins", "eyedropper"].includes(hit.action)) return;
       // Save and Your skins work while typing too (Ctrl+S would save the page).
       if (hit.action === "save" || hit.action === "openSkins") {
         e.preventDefault();
@@ -413,6 +419,7 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
       if (hit.action === "togglePanels") setPrefs(togglePanels(prefsRef.current));
       else if (hit.action === "preview") setPrefs({ ...prefsRef.current, preview: !prefsRef.current.preview });
       else if (hit.action === "help") setHelpOpen(true);
+      else if (hit.action === "eyedropper") pickColourRef.current?.();
       else setQuickAdd(true);
     }
     window.addEventListener("keydown", onKey);
@@ -574,6 +581,35 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
       picker?.animate?.([{ boxShadow: "0 0 0 0 var(--bv-action)" }, { boxShadow: "0 0 0 3px var(--bv-action)" }, { boxShadow: "0 0 0 0 var(--bv-action)" }], { duration: 700 });
     });
   };
+
+  // ── Eyedropper (RFC-0005 3A): pick a colour from anywhere on screen
+  // with the browser's EyeDropper (Chrome, Edge). It goes where the Colours
+  // panel points: the selected shapes, else the canvas or the ball.
+  const pickTarget = useRef({ colourFor, setCanvasBg: canvasBackground.setCanvasBg });
+  pickTarget.current = { colourFor, setCanvasBg: canvasBackground.setCanvasBg };
+  const pickColour = useCallback(async () => {
+    if (!eyedropperSupported()) {
+      toast(EYEDROPPER_UNSUPPORTED, { type: "info", duration: 4000 });
+      return;
+    }
+    let hex;
+    try {
+      hex = normalHex((await new window.EyeDropper().open()).sRGBHex);
+    } catch {
+      return; // Esc: nothing picked
+    }
+    if (!hex) return;
+    const s = shapesLive.current;
+    const sel = s.selectedIndices;
+    if (sel.length === 1) s.updateShape(sel[0], { color: hex });
+    else if (sel.length > 1) s.updateSelectedShapes({ color: hex });
+    else if (pickTarget.current.colourFor === "canvas") pickTarget.current.setCanvasBg(hex);
+    else setBaseColor(hex);
+    if (sel.length || pickTarget.current.colourFor !== "canvas") pushRecentColor(hex);
+    const where = sel.length === 1 ? "the shape" : sel.length ? `${sel.length} shapes` : pickTarget.current.colourFor === "canvas" ? "the canvas" : "the ball";
+    toast(`Picked ${hex} for ${where}`, { duration: 2500 });
+  }, []);
+  pickColourRef.current = pickColour;
 
   // ── Right-click menus (owner, 2026-12-13; canvasMenus.js) ──────────
   // The canvas reports what was right-clicked (or long-pressed); Layers rows
@@ -952,7 +988,7 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
               />
             }
             layers={<Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} image={overlay} onRowMenu={onRowMenu} />}
-            edit={<Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} image={overlay} canvas={canvasBackground} colourFor={colourFor} setColourFor={setColourFor} />}
+            edit={<Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} image={overlay} canvas={canvasBackground} colourFor={colourFor} setColourFor={setColourFor} onPickColour={pickColour} />}
           />
         </div>
       ) : (
@@ -991,7 +1027,7 @@ export default function BetaEditor({ me, route = { view: "edit" } }) {
               >
                 <Icon name="panelRight" />
               </button>
-              <Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} image={overlay} canvas={canvasBackground} colourFor={colourFor} setColourFor={setColourFor} />
+              <Inspector shapes={shapes} baseColor={baseColor} setBaseColor={setBaseColor} personal={personal} updatePersonal={updatePersonal} image={overlay} canvas={canvasBackground} colourFor={colourFor} setColourFor={setColourFor} onPickColour={pickColour} />
               <Layers shapes={shapes} getShapes={getShapes} report={report} baseColor={baseColor} personal={personal} image={overlay} onRowMenu={onRowMenu} />
             </aside>
           ) : (
