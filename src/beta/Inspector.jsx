@@ -2,9 +2,10 @@
 // bonk.io units, flips and order. With nothing selected, the ball's base
 // colour or, switched to Canvas, the editor area's colour (only for you).
 // The colour picker is the current editor's (React Aria), restyled in
-// beta.css, with its Recent row (saved on the account, useRecentColours).
-// Around it (RFC-0005 3A): the eyedropper, the skin's own colours and
-// Shift colours.
+// beta.css. Around it (RFC-0005 3A): the eyedropper, the skin's own colours
+// ("In this skin", like Figma's and Canva's document colours) and Shift
+// colours. The picker's Recent row lasts for the session only (owner,
+// 2026-12-13: no colours saved on the account).
 import { memo, useCallback, useMemo, useRef } from "react";
 import ShapeThumbnail from "../components/ShapeThumbnail";
 import { shapeName } from "../engine/shapes/catalog.js";

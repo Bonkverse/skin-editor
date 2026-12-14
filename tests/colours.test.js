@@ -1,11 +1,9 @@
-// src/beta/colours.js: skin colours, shifting colours, recent colours (RFC-0005 3A).
+// src/beta/colours.js: skin colours and shifting colours (RFC-0005 3A).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  cleanRecent,
   hexToHsb,
   hsbToHex,
-  mergeRecent,
   normalHex,
   shiftHex,
   shiftShapes,
@@ -59,11 +57,4 @@ test("shiftShapes shifts the picked shapes, skips locked, keeps the array when n
   assert.equal(shiftShapes(shapes, [1], { hue: 120 }), shapes);
   assert.equal(shiftableCount(shapes, null), 2);
   assert.equal(shiftableCount(shapes, [0, 1]), 1);
-});
-
-test("recent colours: cleaned, account first when merging", () => {
-  assert.deepEqual(cleanRecent(["#AAAAAA", "#aaaaaa", "bad", 3, "#bbbbbb"]), ["#aaaaaa", "#bbbbbb"]);
-  assert.deepEqual(cleanRecent("nope"), []);
-  assert.equal(cleanRecent(Array.from({ length: 20 }, (_, i) => `#0000${i.toString(16).padStart(2, "0")}`)).length, 10);
-  assert.deepEqual(mergeRecent(["#111111", "#222222"], ["#333333", "#111111"]), ["#111111", "#222222", "#333333"]);
 });

@@ -1,6 +1,6 @@
 // Colour helpers for the beta's Colours panel (RFC-0005 phase 3A): the
-// colours a skin uses, shifting many colours together, and the recent
-// colours list. Pure (no React, no browser), so Node tests can load it.
+// colours a skin uses and shifting many colours together. Pure (no React,
+// no browser), so Node tests can load it.
 
 const HEX = /^#[0-9a-f]{6}$/;
 
@@ -107,31 +107,4 @@ export function shiftShapes(shapes, indices, shift) {
 export function shiftableCount(shapes, indices) {
   const list = indices ? indices.map((i) => shapes[i]).filter(Boolean) : shapes;
   return list.filter((s) => !s.locked).length;
-}
-
-// ── Recent colours ──────────────────────────────────────────────────
-
-export const MAX_RECENT = 10;
-
-/** Clean a stored or received list: hex colours, no repeats, newest 10. */
-export function cleanRecent(list) {
-  if (!Array.isArray(list)) return [];
-  const out = [];
-  for (const item of list) {
-    const c = normalHex(item);
-    if (c && !out.includes(c)) out.push(c);
-  }
-  return out.slice(0, MAX_RECENT);
-}
-
-/**
- * Signing in: the account's list first (it's what this person used last,
- * anywhere), then any of this browser's colours it doesn't have.
- */
-export function mergeRecent(account, browser) {
-  return cleanRecent([...cleanRecent(account), ...cleanRecent(browser)]);
-}
-
-export function sameList(a, b) {
-  return a.length === b.length && a.every((c, i) => c === b[i]);
 }

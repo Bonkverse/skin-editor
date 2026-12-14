@@ -66,7 +66,6 @@ import { keymapFromPrefs, setKeymap, matchAction, keyFor, modFor, titleWith } fr
 import Icon from "./Icon.jsx";
 import { normalHex } from "./colours.js";
 import { EYEDROPPER_UNSUPPORTED, eyedropperSupported } from "./eyedropper.js";
-import { useRecentColours } from "./useRecentColours.js";
 import { pushRecentColor } from "../utils/recentColors";
 import {
   DEFAULT_BASE,
@@ -108,7 +107,6 @@ function fitCamera(w, h, insets = { left: 0, right: 0 }) {
 
 export default function BetaEditor({ me, route = { view: "edit" } }) {
   const shapes = useShapesEditor({ selectChanged: true });
-  useRecentColours(me);
   const camera = useCamera();
   // Editing the reference image starts with no shapes selected, so the
   // inspector and shortcuts are the image's.
